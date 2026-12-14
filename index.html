@@ -31,6 +31,7 @@
             espresso: '#2C241E',
             bark: '#6E5D4F',
             ochre: '#C68B3E',
+            crimson: '#A63D2F',
             terracotta: {
               100: '#F5E4D8',
               200: '#E3B79B',
@@ -155,6 +156,7 @@
     .z-drawer { z-index: 50; }
     .z-detail-modal { z-index: 60; }
     .z-form-modal { z-index: 70; }
+    .z-confirm-modal { z-index: 80; }
     .z-toast { z-index: 90; }
 
     /* Smooth modal & drawer transitions */
@@ -372,6 +374,8 @@
             Import JSON
             <input type="file" id="import-json-input" accept=".json" class="hidden" />
           </label>
+          <button type="button" id="clear-demo-btn" class="px-3.5 py-2 rounded-xl bg-parchment border border-clay text-xs font-medium text-crimson hover:bg-terracotta-100 transition">Clear Demo</button>
+          <button type="button" id="reset-demo-btn" class="px-3.5 py-2 rounded-xl bg-parchment border border-clay text-xs font-medium text-bark hover:bg-kraft transition">Reset Demo</button>
         </div>
       </div>
 
@@ -618,9 +622,15 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" id="cancel-form-btn" class="px-4 py-2.5 rounded-xl bg-parchment border border-clay text-sm font-semibold text-bark hover:bg-kraft">Cancel</button>
-          <button type="submit" class="px-6 py-2.5 rounded-xl bg-espresso hover:bg-bark text-linen text-sm font-semibold shadow-sm transition">Save Coffee</button>
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" id="form-remove-btn" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-terracotta-100/70 border border-crimson/30 text-crimson text-xs font-semibold hover:bg-terracotta-100 transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            <span>Remove Coffee</span>
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="cancel-form-btn" class="px-4 py-2.5 rounded-xl bg-parchment border border-clay text-sm font-semibold text-bark hover:bg-kraft">Cancel</button>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-espresso hover:bg-bark text-linen text-sm font-semibold shadow-sm transition">Save Coffee</button>
+          </div>
         </div>
       </form>
     </div>
@@ -678,8 +688,28 @@
     </div>
   </div>
 
-  <!-- ==================== TOAST NOTIFICATION (z-90) ==================== -->
-  <div id="toast" class="hidden fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-toast bg-espresso text-linen px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold tracking-wide pointer-events-none"></div>
+  <!-- ==================== CUSTOM CONFIRMATION MODAL (z-80) ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-confirm-modal bg-espresso/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-linen w-full max-w-sm rounded-3xl border border-clay shadow-2xl overflow-hidden animate-slide-up">
+      <div class="p-5 space-y-2">
+        <div class="w-10 h-10 rounded-2xl bg-terracotta-100 text-crimson flex items-center justify-center mb-1">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </div>
+        <h2 id="confirm-title" class="font-serif text-lg font-bold text-espresso">Remove this coffee?</h2>
+        <p id="confirm-message" class="text-xs text-bark leading-relaxed"></p>
+      </div>
+      <div class="px-5 py-3.5 bg-parchment/80 border-t border-clay flex items-center justify-end gap-2">
+        <button type="button" id="confirm-cancel-btn" class="px-4 py-2 rounded-xl bg-linen border border-clay text-xs font-semibold text-bark hover:bg-kraft transition">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-crimson text-linen text-xs font-semibold hover:opacity-90 transition">Remove</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION WITH UNDO (z-90) ==================== -->
+  <div id="toast" class="hidden fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-toast bg-espresso text-linen px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold tracking-wide flex items-center gap-3 max-w-[92vw]">
+    <span id="toast-msg" class="truncate"></span>
+    <button type="button" id="toast-undo-btn" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-ochre text-espresso font-bold text-[11px] hover:opacity-90 transition">Undo</button>
+  </div>
 
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
@@ -1019,6 +1049,8 @@
       let svg, mapG, countriesG, arcsG, projection, pathGen, zoomBehavior;
       let timerInterval = null;
       let deferredInstallPrompt = null;
+      let lastDeleted = null;
+      let pendingConfirmAction = null;
 
       // ---------- 5. SAFE STORAGE HELPERS ----------
       function loadState() {
@@ -1026,7 +1058,7 @@
           const raw = window.localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed.coffees) && parsed.coffees.length) state.coffees = parsed.coffees;
+            if (Array.isArray(parsed.coffees)) state.coffees = parsed.coffees;
             if (Array.isArray(parsed.users) && parsed.users.length) state.users = parsed.users;
             if (Array.isArray(parsed.savedIds)) state.savedIds = parsed.savedIds;
           }
@@ -1092,12 +1124,92 @@
         return `1:${(w / d).toFixed(1)}`;
       }
 
-      function showToast(msg) {
+      function showToast(msg, options = {}) {
         const el = document.getElementById('toast');
-        el.textContent = msg;
+        const msgEl = document.getElementById('toast-msg');
+        const undoBtn = document.getElementById('toast-undo-btn');
+        msgEl.textContent = msg;
+        if (options.undo) {
+          undoBtn.classList.remove('hidden');
+        } else {
+          undoBtn.classList.add('hidden');
+        }
         el.classList.remove('hidden');
         clearTimeout(el._timer);
-        el._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+        el._timer = setTimeout(() => {
+          el.classList.add('hidden');
+          undoBtn.classList.add('hidden');
+          if (options.undo) lastDeleted = null;
+        }, options.duration || (options.undo ? 6000 : 2600));
+      }
+
+      function openConfirmModal(title, message, okLabel, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        document.getElementById('confirm-ok-btn').textContent = okLabel || 'Remove';
+        pendingConfirmAction = onConfirm;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        pendingConfirmAction = null;
+        document.getElementById('confirm-modal').classList.add('hidden');
+      }
+
+      function requestRemoveCoffee(coffeeId) {
+        const c = state.coffees.find(item => item.id === coffeeId);
+        if (!c) return;
+        const me = getCurrentUser();
+        const isMine = c.authorUid === me.uid;
+        openConfirmModal(
+          isMine ? 'Remove this coffee?' : 'Remove entry from atlas?',
+          `"${c.name}" by ${c.roasteryName} will be removed from your map and tasting log. You can undo this right after.`,
+          'Remove',
+          () => executeRemoveCoffee(coffeeId)
+        );
+      }
+
+      function executeRemoveCoffee(coffeeId) {
+        const idx = state.coffees.findIndex(item => item.id === coffeeId);
+        if (idx < 0) return;
+        const removed = state.coffees[idx];
+        const wasSaved = state.savedIds.includes(coffeeId);
+
+        lastDeleted = { coffee: removed, index: idx, wasSaved };
+        state.coffees.splice(idx, 1);
+        if (wasSaved) state.savedIds = state.savedIds.filter(id => id !== coffeeId);
+        saveState();
+
+        closeDetailModal();
+        closeCoffeeFormModal();
+        renderAllViews();
+
+        // Keep Country Drawer cleanly synchronized if open
+        const drawerOpen = !document.getElementById('country-drawer').classList.contains('hidden');
+        if (drawerOpen && state.selectedCountry) {
+          openCountryDrawer(state.selectedCountry);
+        }
+
+        showToast(`Removed ${removed.name}`, { undo: true, duration: 6000 });
+      }
+
+      function undoLastDelete() {
+        if (!lastDeleted) return;
+        const { coffee, index, wasSaved } = lastDeleted;
+        const insertAt = Math.min(index, state.coffees.length);
+        state.coffees.splice(insertAt, 0, coffee);
+        if (wasSaved && !state.savedIds.includes(coffee.id)) {
+          state.savedIds.push(coffee.id);
+        }
+        lastDeleted = null;
+        saveState();
+        renderAllViews();
+
+        const drawerOpen = !document.getElementById('country-drawer').classList.contains('hidden');
+        if (drawerOpen && state.selectedCountry) {
+          openCountryDrawer(state.selectedCountry);
+        }
+        showToast(`Restored ${coffee.name}`);
       }
 
       function copyToClipboard(text) {
@@ -1377,7 +1489,7 @@
             </div>
           `;
         } else {
-          listEl.innerHTML = list.map(c => renderCompactCoffeeCard(c, true)).join('');
+          listEl.innerHTML = list.map(c => renderCompactCoffeeCard(c, true, true)).join('');
           bindCoffeeCardActions(listEl);
         }
 
@@ -1393,7 +1505,9 @@
       }
 
       // ---------- 9. REUSABLE COFFEE CARD RENDERER ----------
-      function renderCompactCoffeeCard(c, showCounterpartPill = false) {
+      function renderCompactCoffeeCard(c, showCounterpartPill = false, showManageActions = false) {
+        const me = getCurrentUser();
+        const isMine = c.authorUid === me.uid;
         const author = getUserById(c.authorUid);
         const ratio = calcRatio(c.doseGrams, c.waterMl);
         const counterpartLabel = state.mapMode === 'roastery'
@@ -1446,6 +1560,18 @@
                     ${esc(counterpartLabel)}
                   </button>
                 ` : ''}
+                ${showManageActions && isMine ? `
+                  <button type="button" data-edit-coffee="${esc(c.id)}" title="Edit Coffee"
+                    class="px-2 py-1 rounded-lg bg-parchment border border-clay text-bark hover:text-espresso text-[11px] font-semibold transition">
+                    Edit
+                  </button>
+                ` : ''}
+                ${showManageActions ? `
+                  <button type="button" data-remove-coffee="${esc(c.id)}" title="${isMine ? 'Remove Coffee' : 'Remove Entry'}"
+                    class="p-1.5 rounded-lg bg-parchment border border-clay text-crimson hover:bg-terracotta-100 transition" aria-label="Remove coffee">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                  </button>
+                ` : ''}
                 <button type="button" data-open-detail="${esc(c.id)}"
                   class="px-2.5 py-1 rounded-lg bg-parchment border border-clay text-espresso font-semibold text-[11px] hover:bg-kraft transition">
                   Brew Guide
@@ -1459,6 +1585,15 @@
       function bindCoffeeCardActions(root) {
         root.querySelectorAll('[data-open-detail]').forEach(btn => {
           btn.addEventListener('click', () => openDetailModal(btn.dataset.openDetail));
+        });
+        root.querySelectorAll('[data-edit-coffee]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const c = state.coffees.find(item => item.id === btn.dataset.editCoffee);
+            if (c) openCoffeeFormModal(c);
+          });
+        });
+        root.querySelectorAll('[data-remove-coffee]').forEach(btn => {
+          btn.addEventListener('click', () => requestRemoveCoffee(btn.dataset.removeCoffee));
         });
         root.querySelectorAll('[data-jump-country]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -1601,8 +1736,11 @@
             </button>
             ${isMine ? `
               <button type="button" id="detail-edit-btn" class="px-3 py-2 rounded-xl bg-white border border-clay text-xs font-semibold text-bark hover:text-espresso">Edit</button>
-              <button type="button" id="detail-delete-btn" class="px-3 py-2 rounded-xl bg-white border border-clay text-xs font-semibold text-terracotta-800 hover:bg-terracotta-100">Delete</button>
             ` : ''}
+            <button type="button" id="detail-delete-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-crimson/35 text-xs font-semibold text-crimson hover:bg-terracotta-100 transition">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+              <span>${isMine ? 'Remove Coffee' : 'Remove Entry'}</span>
+            </button>
           </div>
 
           <!-- Community Comments -->
@@ -1694,14 +1832,11 @@
             closeDetailModal();
             openCoffeeFormModal(c);
           });
-          document.getElementById('detail-delete-btn').addEventListener('click', () => {
-            state.coffees = state.coffees.filter(item => item.id !== c.id);
-            saveState();
-            closeDetailModal();
-            renderAllViews();
-            showToast('Coffee deleted');
-          });
         }
+
+        document.getElementById('detail-delete-btn').addEventListener('click', () => {
+          requestRemoveCoffee(c.id);
+        });
 
         document.getElementById('detail-comment-form').addEventListener('submit', (e) => {
           e.preventDefault();
@@ -1762,6 +1897,15 @@
         document.getElementById('form-modal-title').textContent = editCoffee
           ? 'Edit Coffee'
           : (cloneCoffee ? 'Brew & Log Your Version' : 'Log a Coffee');
+
+        const formRemoveBtn = document.getElementById('form-remove-btn');
+        if (editCoffee) {
+          formRemoveBtn.classList.remove('hidden');
+          formRemoveBtn.dataset.coffeeId = editCoffee.id;
+        } else {
+          formRemoveBtn.classList.add('hidden');
+          delete formRemoveBtn.dataset.coffeeId;
+        }
 
         document.getElementById('f-id').value = editCoffee ? editCoffee.id : '';
         document.getElementById('f-name').value = src.name || '';
@@ -1900,7 +2044,7 @@
 
         const grid = document.getElementById('profile-coffees-grid');
         grid.innerHTML = myCoffees.length
-          ? myCoffees.map(c => renderCompactCoffeeCard(c, false)).join('')
+          ? myCoffees.map(c => renderCompactCoffeeCard(c, false, true)).join('')
           : '<p class="text-sm text-bark col-span-full py-6">You haven\'t logged any coffees yet. Tap + Log Coffee to start your atlas!</p>';
         bindCoffeeCardActions(grid);
       }
@@ -2073,6 +2217,55 @@
         document.getElementById('coffee-form-modal').addEventListener('click', (e) => {
           if (e.target.id === 'coffee-form-modal') closeCoffeeFormModal();
         });
+        document.getElementById('form-remove-btn').addEventListener('click', (e) => {
+          const id = e.currentTarget.dataset.coffeeId;
+          if (id) requestRemoveCoffee(id);
+        });
+
+        // Confirmation Modal & Undo Toast
+        document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+        document.getElementById('confirm-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'confirm-modal') closeConfirmModal();
+        });
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+          const action = pendingConfirmAction;
+          closeConfirmModal();
+          if (typeof action === 'function') action();
+        });
+        document.getElementById('toast-undo-btn').addEventListener('click', undoLastDelete);
+
+        // Clear Demo / Reset Demo Data
+        document.getElementById('clear-demo-btn').addEventListener('click', () => {
+          openConfirmModal(
+            'Clear all coffees?',
+            'This will remove all current coffees from your local atlas so you can start from a clean slate.',
+            'Clear All',
+            () => {
+              state.coffees = [];
+              state.savedIds = [];
+              saveState();
+              closeCountryDrawer();
+              renderAllViews();
+              showToast('Atlas cleared');
+            }
+          );
+        });
+        document.getElementById('reset-demo-btn').addEventListener('click', () => {
+          openConfirmModal(
+            'Reset demo coffees?',
+            'This will restore the original sample coffees and community profiles.',
+            'Reset Demo',
+            () => {
+              state.coffees = JSON.parse(JSON.stringify(SEED_COFFEES));
+              state.users = JSON.parse(JSON.stringify(SEED_USERS));
+              state.savedIds = ['c-1', 'c-3'];
+              saveState();
+              closeCountryDrawer();
+              renderAllViews();
+              showToast('Demo data restored');
+            }
+          );
+        });
 
         document.getElementById('f-rating').addEventListener('input', (e) => {
           document.getElementById('f-rating-label').textContent = Number(e.target.value).toFixed(1);
@@ -2229,6 +2422,7 @@
         // Escape key dismisses active overlays
         document.addEventListener('keydown', (e) => {
           if (e.key !== 'Escape') return;
+          closeConfirmModal();
           closeCoffeeFormModal();
           closeDetailModal();
           closeCountryDrawer();
