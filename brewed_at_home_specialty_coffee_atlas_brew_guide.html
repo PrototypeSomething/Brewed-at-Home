@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Brewed at Home — Specialty Coffee Atlas &amp; Brew Guide</title>
+
+  <!-- PWA & Mobile App Meta Tags -->
+  <meta name="theme-color" content="#F3EDE2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Brewed at Home" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%239C4A2D'/%3E%3Ccircle cx='90' cy='90' r='52' fill='none' stroke='%23FAF6EE' stroke-width='9'/%3E%3Cpath d='M90 38c-16 18-16 36 0 52s16 34 0 52' fill='none' stroke='%23FAF6EE' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Fraunces, DM Sans, IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            parchment: '#F3EDE2',
+            linen: '#FAF6EE',
+            kraft: '#EAE1D2',
+            clay: '#DFD4C3',
+            espresso: '#2C241E',
+            bark: '#6E5D4F',
+            ochre: '#C68B3E',
+            terracotta: {
+              100: '#F5E4D8',
+              200: '#E3B79B',
+              400: '#C2764F',
+              600: '#9C4A2D',
+              800: '#6E301B',
+            },
+            moss: {
+              100: '#E2ECE0',
+              200: '#B8CEB4',
+              400: '#7FA37C',
+              600: '#4A6B4E',
+              800: '#2C4631',
+            },
+          },
+          fontFamily: {
+            serif: ['Fraunces', 'Georgia', 'serif'],
+            sans: ['DM Sans', 'system-ui', 'sans-serif'],
+            mono: ['IBM Plex Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- D3 v7 & TopoJSON Client v3 -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F3EDE2;
+      color: #2C241E;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Subtle warm paper texture */
+    .paper-bg {
+      background-color: #F3EDE2;
+      background-image: radial-gradient(rgba(110, 93, 79, 0.06) 1px, transparent 0);
+      background-size: 20px 20px;
+    }
+
+    /* Explicit non-collapsing map container */
+    .map-viewport {
+      position: relative;
+      width: 100%;
+      min-height: 360px;
+      height: 52vh;
+      background: linear-gradient(180deg, #EFE7D8 0%, #E7DDCC 100%);
+      overflow: hidden;
+      touch-action: none;
+    }
+    @media (min-width: 768px) {
+      .map-viewport {
+        min-height: 460px;
+        height: calc(100vh - 255px);
+        max-height: 700px;
+      }
+    }
+
+    .map-svg {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      user-select: none;
+    }
+    .map-svg:active {
+      cursor: grabbing;
+    }
+
+    .country-path {
+      stroke: #FAF6EE;
+      stroke-width: 0.65;
+      transition: fill 0.2s ease, opacity 0.2s ease;
+      cursor: pointer;
+    }
+    .country-path:hover {
+      stroke: #2C241E;
+      stroke-width: 1.1;
+    }
+    .country-path.is-selected {
+      stroke: #2C241E;
+      stroke-width: 1.5;
+    }
+
+    /* Animated dashed trade route arcs */
+    .trade-arc {
+      fill: none;
+      stroke-width: 1.8;
+      stroke-dasharray: 5 4;
+      stroke-linecap: round;
+      pointer-events: none;
+      animation: arcFlow 24s linear infinite;
+    }
+    @keyframes arcFlow {
+      from { stroke-dashoffset: 180; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* Hide scrollbars on horizontal filter strips */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Safe-area bottom padding for mobile nav */
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    /* Strict Z-Index Layers */
+    .z-map-controls { z-index: 10; }
+    .z-nav { z-index: 30; }
+    .z-backdrop { z-index: 40; }
+    .z-drawer { z-index: 50; }
+    .z-detail-modal { z-index: 60; }
+    .z-form-modal { z-index: 70; }
+    .z-toast { z-index: 90; }
+
+    /* Smooth modal & drawer transitions */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="paper-bg min-h-screen flex flex-col text-espresso antialiased">
+
+  <!-- ==================== TOP NAVIGATION HEADER (z-30) ==================== -->
+  <header class="sticky top-0 z-nav bg-linen/95 backdrop-blur-md border-b border-clay">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Mark -->
+      <button type="button" id="brand-btn" class="flex items-center gap-2.5 text-left focus:outline-none">
+        <div id="brand-icon" class="w-9 h-9 rounded-xl bg-terracotta-600 text-linen flex items-center justify-center shadow-sm transition-colors">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 3c-2.6 3-2.6 6 0 9s2.6 6 0 9"/>
+            <path d="M3.6 9.5h16.8M3.6 14.5h16.8"/>
+          </svg>
+        </div>
+        <div>
+          <span class="font-serif text-lg sm:text-xl font-bold tracking-tight text-espresso block leading-none">Brewed at Home</span>
+          <span class="text-[11px] text-bark hidden sm:block mt-0.5">Specialty Coffee Atlas &amp; Brew Guides</span>
+        </div>
+      </button>
+
+      <!-- Desktop Navigation Tabs (>= 768px) -->
+      <nav aria-label="Primary Navigation" class="hidden md:flex items-center gap-1 bg-parchment p-1 rounded-xl border border-clay">
+        <button type="button" data-view="map" class="desktop-nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition">Map</button>
+        <button type="button" data-view="feed" class="desktop-nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition">Feed</button>
+        <button type="button" data-view="guides" class="desktop-nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition">Brew Guides</button>
+        <button type="button" data-view="community" class="desktop-nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition">Community</button>
+        <button type="button" data-view="profile" class="desktop-nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition">Profile</button>
+      </nav>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-2">
+        <button type="button" id="open-install-btn" title="Install on Phone"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-parchment border border-clay hover:bg-kraft text-xs font-semibold text-espresso transition">
+          <svg class="w-4 h-4 text-terracotta-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <span>Get App</span>
+        </button>
+
+        <button type="button" id="desktop-log-btn"
+          class="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-espresso hover:bg-bark text-linen text-sm font-semibold shadow-sm transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Log Coffee</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-28 md:pb-10">
+
+    <!-- Viewing Another User's Atlas Banner -->
+    <div id="user-atlas-banner" class="hidden mb-4 px-4 py-2.5 rounded-2xl bg-linen border border-ochre/50 flex items-center justify-between gap-3 shadow-xs">
+      <div class="flex items-center gap-2.5 text-sm">
+        <span class="w-2.5 h-2.5 rounded-full bg-ochre"></span>
+        <span>Viewing <strong id="user-atlas-name" class="font-serif text-espresso"></strong>'s Coffee Atlas</span>
+      </div>
+      <button type="button" id="clear-user-atlas-btn" class="px-3 py-1 rounded-lg bg-parchment hover:bg-kraft border border-clay text-xs font-semibold text-espresso transition">Back to All</button>
+    </div>
+
+    <!-- ==================== VIEW 1: INTERACTIVE WORLD MAP ==================== -->
+    <section id="view-map" class="app-view space-y-4">
+      <!-- Map Controls Bar -->
+      <div class="bg-linen rounded-2xl border border-clay p-3 sm:p-4 shadow-xs space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <!-- Dual Mode Segmented Toggle -->
+          <div class="inline-flex p-1 rounded-xl bg-parchment border border-clay w-full sm:w-auto">
+            <button type="button" id="mode-roastery-btn"
+              class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-terracotta-600"></span>
+              Roastery Country
+            </button>
+            <button type="button" id="mode-growing-btn"
+              class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-moss-600"></span>
+              Growing Country
+            </button>
+          </div>
+
+          <!-- Scope & Brew Method Filters -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex p-1 rounded-xl bg-parchment border border-clay text-xs font-medium">
+              <button type="button" data-scope="all" class="scope-btn px-2.5 py-1.5 rounded-lg transition">Everyone</button>
+              <button type="button" data-scope="following" class="scope-btn px-2.5 py-1.5 rounded-lg transition">Following</button>
+              <button type="button" data-scope="mine" class="scope-btn px-2.5 py-1.5 rounded-lg transition">My Atlas</button>
+            </div>
+
+            <select id="map-method-filter" aria-label="Filter by brew method"
+              class="px-3 py-2 rounded-xl bg-parchment border border-clay text-xs font-medium text-espresso focus:outline-none focus:ring-2 focus:ring-terracotta-400">
+              <option value="all">All Brew Methods</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Flavor Category Pills -->
+        <div id="map-category-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- World Map Card -->
+      <div class="bg-linen rounded-3xl border border-clay shadow-sm overflow-hidden relative">
+        <div id="map-viewport" class="map-viewport">
+          <!-- Loading / Fallback Overlay -->
+          <div id="map-status-overlay" class="absolute inset-0 z-map-controls flex flex-col items-center justify-center bg-parchment/90 p-6 text-center">
+            <div class="w-10 h-10 rounded-full border-3 border-clay border-t-terracotta-600 animate-spin mb-3"></div>
+            <p id="map-status-text" class="text-sm font-medium text-espresso">Loading world coffee atlas...</p>
+            <button type="button" id="map-retry-btn" class="hidden mt-3 px-4 py-2 rounded-xl bg-espresso text-linen text-xs font-semibold">Retry Map</button>
+          </div>
+
+          <!-- SVG Map -->
+          <svg id="world-map-svg" class="map-svg" viewBox="0 0 960 480" preserveAspectRatio="xMidYMid meet" aria-label="Interactive Coffee World Map"></svg>
+
+          <!-- Floating Zoom Controls (z-10) -->
+          <div class="absolute top-3 right-3 z-map-controls flex flex-col gap-1.5">
+            <button type="button" id="zoom-in-btn" title="Zoom In" class="w-9 h-9 rounded-xl bg-linen/95 border border-clay shadow-sm flex items-center justify-center text-espresso hover:bg-kraft font-bold text-base">+</button>
+            <button type="button" id="zoom-out-btn" title="Zoom Out" class="w-9 h-9 rounded-xl bg-linen/95 border border-clay shadow-sm flex items-center justify-center text-espresso hover:bg-kraft font-bold text-base">&minus;</button>
+            <button type="button" id="zoom-reset-btn" title="Reset View" class="w-9 h-9 rounded-xl bg-linen/95 border border-clay shadow-sm flex items-center justify-center text-bark hover:bg-kraft text-xs font-semibold">1:1</button>
+          </div>
+
+          <!-- Floating Legend & Stats (z-10) -->
+          <div class="absolute bottom-3 left-3 z-map-controls bg-linen/95 backdrop-blur-sm border border-clay rounded-2xl px-3.5 py-2 shadow-sm max-w-[260px]">
+            <div class="flex items-center justify-between gap-3 text-[11px] font-semibold text-espresso">
+              <span id="legend-title">Roastery Countries</span>
+              <span id="map-stats-badge" class="font-mono text-bark">0 countries</span>
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5">
+              <span class="text-[10px] text-bark">1</span>
+              <div id="legend-swatches" class="flex items-center gap-1 flex-1"></div>
+              <span class="text-[10px] text-bark">4+</span>
+            </div>
+          </div>
+
+          <!-- Desktop Floating Tooltip (z-10, pointer-events-none) -->
+          <div id="map-tooltip" class="hidden fixed z-map-controls pointer-events-none bg-espresso text-linen px-3 py-2 rounded-xl shadow-lg text-xs max-w-[220px]">
+            <div id="tooltip-country" class="font-serif font-semibold text-sm leading-tight"></div>
+            <div id="tooltip-meta" class="text-parchment/80 mt-0.5 font-mono text-[11px]"></div>
+          </div>
+        </div>
+
+        <!-- Quick Country Chips Bar (always accessible even on small screens or fallback) -->
+        <div class="px-4 py-3 bg-parchment/60 border-t border-clay flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-bark shrink-0">Active Countries:</span>
+          <div id="quick-country-chips" class="flex items-center gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: COMMUNITY FEED ==================== -->
+    <section id="view-feed" class="app-view hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="font-serif text-2xl font-bold text-espresso">Tasting Feed</h1>
+          <p class="text-sm text-bark">Recent coffees &amp; recipes logged by the community</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="search" id="feed-search" placeholder="Search beans, roasteries, notes..."
+            class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-linen border border-clay text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-400" />
+        </div>
+      </div>
+      <div id="feed-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== VIEW 3: BREW GUIDES ==================== -->
+    <section id="view-guides" class="app-view hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="font-serif text-2xl font-bold text-espresso">Brew Guides</h1>
+          <p class="text-sm text-bark">Metric recipes with universal grind coarseness &amp; live timer</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="guides-saved-toggle" class="px-3.5 py-2 rounded-xl bg-linen border border-clay text-xs font-semibold text-espresso hover:bg-kraft transition">Saved Only</button>
+          <select id="guides-method-filter" class="px-3 py-2 rounded-xl bg-linen border border-clay text-xs font-medium text-espresso">
+            <option value="all">All Methods</option>
+          </select>
+        </div>
+      </div>
+      <div id="guides-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== VIEW 4: COMMUNITY ==================== -->
+    <section id="view-community" class="app-view hidden space-y-4">
+      <div>
+        <h1 class="font-serif text-2xl font-bold text-espresso">Home Brewers</h1>
+        <p class="text-sm text-bark">Follow friends, explore their coffee maps, and try their brew guides</p>
+      </div>
+      <div id="community-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ==================== VIEW 5: PROFILE ==================== -->
+    <section id="view-profile" class="app-view hidden space-y-5">
+      <div class="bg-linen rounded-3xl border border-clay p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div id="profile-avatar" class="w-16 h-16 rounded-2xl bg-terracotta-600 text-linen font-serif text-2xl font-bold flex items-center justify-center shrink-0"></div>
+          <div>
+            <h1 id="profile-name" class="font-serif text-2xl font-bold text-espresso"></h1>
+            <p id="profile-handle" class="text-sm font-mono text-bark"></p>
+            <p id="profile-bio" class="text-sm text-espresso/80 mt-1 max-w-xl"></p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="edit-profile-btn" class="px-4 py-2 rounded-xl bg-parchment border border-clay text-xs font-semibold text-espresso hover:bg-kraft transition">Edit Profile</button>
+          <button type="button" id="export-json-btn" class="px-3.5 py-2 rounded-xl bg-parchment border border-clay text-xs font-medium text-bark hover:bg-kraft transition">Export JSON</button>
+          <label class="px-3.5 py-2 rounded-xl bg-parchment border border-clay text-xs font-medium text-bark hover:bg-kraft transition cursor-pointer">
+            Import JSON
+            <input type="file" id="import-json-input" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Profile Stats -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-linen rounded-2xl border border-clay p-4">
+          <span class="text-xs text-bark">Coffees Logged</span>
+          <p id="stat-logged" class="font-serif text-2xl font-bold text-espresso mt-1">0</p>
+        </div>
+        <div class="bg-linen rounded-2xl border border-clay p-4">
+          <span class="text-xs text-bark">Countries Explored</span>
+          <p id="stat-countries" class="font-serif text-2xl font-bold text-espresso mt-1">0</p>
+        </div>
+        <div class="bg-linen rounded-2xl border border-clay p-4">
+          <span class="text-xs text-bark">Saved Guides</span>
+          <p id="stat-saved" class="font-serif text-2xl font-bold text-espresso mt-1">0</p>
+        </div>
+        <div class="bg-linen rounded-2xl border border-clay p-4">
+          <span class="text-xs text-bark">Following</span>
+          <p id="stat-following" class="font-serif text-2xl font-bold text-espresso mt-1">0</p>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="font-serif text-xl font-bold text-espresso mb-3">My Logged Coffees</h2>
+        <div id="profile-coffees-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MOBILE BOTTOM NAVIGATION (< 768px, z-30) ==================== -->
+  <nav aria-label="Mobile Navigation" class="md:hidden fixed bottom-0 left-0 right-0 z-nav bg-linen/95 backdrop-blur-md border-t border-clay px-2 pt-1.5 safe-bottom">
+    <div class="grid grid-cols-5 items-center max-w-md mx-auto">
+      <button type="button" data-view="map" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[46px] text-[11px] font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18"/></svg>
+        <span>Map</span>
+      </button>
+      <button type="button" data-view="feed" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[46px] text-[11px] font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>
+        <span>Feed</span>
+      </button>
+      <div class="flex justify-center">
+        <button type="button" id="mobile-log-btn" aria-label="Log Coffee"
+          class="-mt-5 w-13 h-13 min-w-[52px] min-h-[52px] rounded-2xl bg-espresso text-linen shadow-lg border-4 border-parchment flex items-center justify-center active:scale-95 transition">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+      <button type="button" data-view="guides" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[46px] text-[11px] font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+        <span>Guides</span>
+      </button>
+      <button type="button" data-view="profile" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[46px] text-[11px] font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+        <span>Profile</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== COUNTRY DETAIL DRAWER (z-50) ==================== -->
+  <div id="country-drawer-backdrop" class="hidden fixed inset-0 z-backdrop bg-espresso/40 backdrop-blur-[2px]"></div>
+  <aside id="country-drawer" aria-label="Country Coffees"
+    class="hidden fixed z-drawer bottom-0 left-0 right-0 md:top-0 md:left-auto md:w-[440px] bg-linen md:border-l border-t md:border-t-0 border-clay rounded-t-3xl md:rounded-none shadow-2xl flex flex-col max-h-[85vh] md:max-h-screen animate-slide-up">
+    <!-- Sticky Header -->
+    <div class="px-5 py-4 bg-parchment border-b border-clay flex items-start justify-between gap-3 shrink-0 rounded-t-3xl md:rounded-none">
+      <div>
+        <span id="drawer-mode-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider mb-1"></span>
+        <h2 id="drawer-country-name" class="font-serif text-2xl font-bold text-espresso leading-tight"></h2>
+        <p id="drawer-country-stats" class="text-xs font-mono text-bark mt-0.5"></p>
+      </div>
+      <button type="button" id="close-drawer-btn" aria-label="Close drawer"
+        class="w-9 h-9 rounded-full bg-linen hover:bg-kraft border border-clay flex items-center justify-center text-espresso text-lg shrink-0">&times;</button>
+    </div>
+    <!-- Scrollable Body -->
+    <div id="drawer-coffee-list" class="p-4 space-y-3 overflow-y-auto flex-1"></div>
+    <!-- Sticky Footer -->
+    <div class="p-4 bg-parchment/80 border-t border-clay shrink-0">
+      <button type="button" id="drawer-add-coffee-btn"
+        class="w-full py-2.5 rounded-xl bg-espresso hover:bg-bark text-linen text-sm font-semibold transition">
+        + Log a Coffee for this Country
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== COFFEE FIELD CARD DETAIL MODAL (z-60) ==================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-detail-modal bg-espresso/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-linen w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl border border-clay shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-slide-up">
+      <!-- Sticky Header -->
+      <div class="px-5 py-4 bg-parchment border-b border-clay flex items-start justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 text-xs text-bark font-medium">
+            <span id="detail-roastery-meta" class="truncate"></span>
+          </div>
+          <h2 id="detail-coffee-name" class="font-serif text-xl sm:text-2xl font-bold text-espresso leading-tight mt-0.5"></h2>
+        </div>
+        <button type="button" id="close-detail-btn" aria-label="Close"
+          class="w-9 h-9 rounded-full bg-linen hover:bg-kraft border border-clay flex items-center justify-center text-espresso text-lg shrink-0">&times;</button>
+      </div>
+      <!-- Scrollable Body -->
+      <div id="detail-modal-body" class="p-5 overflow-y-auto flex-1 space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== LOG / EDIT COFFEE MODAL (z-70) ==================== -->
+  <div id="coffee-form-modal" class="hidden fixed inset-0 z-form-modal bg-espresso/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-linen w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl border border-clay shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-slide-up">
+      <div class="px-5 py-4 bg-parchment border-b border-clay flex items-center justify-between shrink-0">
+        <div>
+          <h2 id="form-modal-title" class="font-serif text-xl font-bold text-espresso">Log a Coffee</h2>
+          <p class="text-xs text-bark">Share tasting notes &amp; your metric brew guide</p>
+        </div>
+        <button type="button" id="close-form-btn" aria-label="Close"
+          class="w-9 h-9 rounded-full bg-linen hover:bg-kraft border border-clay flex items-center justify-center text-espresso text-lg">&times;</button>
+      </div>
+
+      <form id="coffee-form" class="p-5 overflow-y-auto flex-1 space-y-5">
+        <input type="hidden" id="f-id" />
+
+        <!-- Coffee & Origin -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-espresso mb-1">Coffee Name *</label>
+            <input type="text" id="f-name" required placeholder="e.g. Worka Sakaro Washed"
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-400" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Roastery Country *</label>
+            <input type="text" id="f-roastery-country" list="countries-datalist" required placeholder="Start typing country..."
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-400" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Growing Country (Origin) *</label>
+            <input type="text" id="f-origin-country" list="countries-datalist" required placeholder="Start typing country..."
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm focus:outline-none focus:ring-2 focus:ring-moss-400" />
+          </div>
+          <datalist id="countries-datalist"></datalist>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Roastery Name *</label>
+            <input type="text" id="f-roastery-name" required placeholder="e.g. Morgon Coffee Roasters"
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Roastery City</label>
+            <input type="text" id="f-roastery-city" placeholder="e.g. Gothenburg"
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Roastery Website</label>
+            <input type="url" id="f-roastery-website" placeholder="https://..."
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Process &amp; Varietal</label>
+            <input type="text" id="f-process" placeholder="e.g. Washed · Heirloom"
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Origin Region &amp; Elevation (m)</label>
+            <input type="text" id="f-elevation" placeholder="e.g. Gedeb · 2,100m"
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-espresso mb-1">Rating: <span id="f-rating-label" class="font-mono text-ochre font-bold">4.5</span> / 5</label>
+            <input type="range" id="f-rating" min="0.5" max="5" step="0.5" value="4.5"
+              class="w-full accent-ochre cursor-pointer mt-1.5" />
+          </div>
+        </div>
+
+        <!-- Flavor Categories -->
+        <div>
+          <label class="block text-xs font-semibold text-espresso mb-1.5">Flavor Categories</label>
+          <div id="f-categories-wrap" class="flex flex-wrap gap-1.5 mb-2"></div>
+          <div class="flex gap-2">
+            <input type="text" id="f-custom-category" placeholder="Add custom category (e.g. Syrupy)"
+              class="flex-1 px-3 py-1.5 rounded-xl bg-white border border-clay text-xs" />
+            <button type="button" id="f-add-category-btn" class="px-3 py-1.5 rounded-xl bg-parchment border border-clay text-xs font-semibold hover:bg-kraft">Add</button>
+          </div>
+        </div>
+
+        <!-- Tasting Notes -->
+        <div>
+          <label class="block text-xs font-semibold text-espresso mb-1">Tasting Notes (comma-separated)</label>
+          <input type="text" id="f-notes" placeholder="e.g. Bergamot, White Peach, Jasmine"
+            class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm mb-2" />
+          <div id="f-quick-notes" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Metric Brew Guide -->
+        <div class="p-4 rounded-2xl bg-parchment/70 border border-clay space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif text-base font-bold text-espresso">Metric Brew Guide</h3>
+            <span id="f-ratio-preview" class="font-mono text-xs font-semibold text-terracotta-600 bg-linen px-2.5 py-1 rounded-lg border border-clay">Ratio 1:16.7</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-bark mb-1">Brew Method</label>
+              <select id="f-brew-method" class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-bark mb-1">Dose (g)</label>
+              <input type="number" id="f-dose" min="5" max="100" step="0.5" value="15"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-bark mb-1">Water (ml)</label>
+              <input type="number" id="f-water" min="20" max="1500" step="5" value="250"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-bark mb-1">Water Temp (°C)</label>
+              <input type="number" id="f-temp" min="70" max="100" value="94"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-bark mb-1">Approx. Brew Time</label>
+              <input type="text" id="f-time" value="2:45" placeholder="e.g. 2:45 – 3:05"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-bark mb-1">Grind Coarseness</label>
+              <select id="f-grind" class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm">
+                <option value="Extra Fine">Extra Fine · powdered sugar</option>
+                <option value="Fine">Fine · table salt</option>
+                <option value="Medium-Fine" selected>Medium-Fine · fine sand</option>
+                <option value="Medium">Medium · kosher salt</option>
+                <option value="Medium-Coarse">Medium-Coarse · raw sugar</option>
+                <option value="Coarse">Coarse · coarse sea salt</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-bark mb-1">Brew Steps &amp; Pour Notes</label>
+            <textarea id="f-steps" rows="2" placeholder="e.g. 45ml bloom for 40s, two steady pours to 250ml..."
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm"></textarea>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancel-form-btn" class="px-4 py-2.5 rounded-xl bg-parchment border border-clay text-sm font-semibold text-bark hover:bg-kraft">Cancel</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-espresso hover:bg-bark text-linen text-sm font-semibold shadow-sm transition">Save Coffee</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== EDIT PROFILE MODAL (z-70) ==================== -->
+  <div id="profile-modal" class="hidden fixed inset-0 z-form-modal bg-espresso/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-linen w-full max-w-md rounded-3xl border border-clay shadow-2xl overflow-hidden animate-slide-up">
+      <div class="px-5 py-4 bg-parchment border-b border-clay flex items-center justify-between">
+        <h2 class="font-serif text-lg font-bold text-espresso">Edit Your Profile</h2>
+        <button type="button" id="close-profile-modal-btn" class="w-8 h-8 rounded-full bg-linen border border-clay flex items-center justify-center text-espresso">&times;</button>
+      </div>
+      <form id="profile-form" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-espresso mb-1">Display Name</label>
+          <input type="text" id="p-name" required class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-espresso mb-1">Handle</label>
+          <input type="text" id="p-handle" required class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-espresso mb-1">Bio &amp; Setup</label>
+          <textarea id="p-bio" rows="3" class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancel-profile-btn" class="px-4 py-2 rounded-xl bg-parchment border border-clay text-xs font-semibold">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-espresso text-linen text-xs font-semibold">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== INSTALL ON PHONE (PWA) MODAL (z-70) ==================== -->
+  <div id="install-modal" class="hidden fixed inset-0 z-form-modal bg-espresso/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-linen w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-clay shadow-2xl overflow-hidden animate-slide-up">
+      <div class="px-5 py-4 bg-parchment border-b border-clay flex items-center justify-between">
+        <div>
+          <h2 class="font-serif text-lg font-bold text-espresso">Install Brewed at Home</h2>
+          <p class="text-xs text-bark">Add to your phone's home screen like a native app</p>
+        </div>
+        <button type="button" id="close-install-btn" class="w-8 h-8 rounded-full bg-linen border border-clay flex items-center justify-center text-espresso">&times;</button>
+      </div>
+      <div class="p-5 space-y-3 text-sm text-espresso">
+        <button type="button" id="native-install-btn" class="hidden w-full py-3 rounded-xl bg-terracotta-600 text-linen font-semibold text-sm hover:bg-terracotta-800 transition">Install App Now</button>
+        <div class="bg-white rounded-2xl border border-clay p-4 space-y-1">
+          <p class="font-serif font-bold text-espresso">iPhone / iPad (Safari)</p>
+          <p class="text-xs text-bark leading-relaxed">1. Tap the <strong>Share</strong> icon at the bottom of Safari.<br/>2. Scroll down and tap <strong>Add to Home Screen</strong>.<br/>3. Tap <strong>Add</strong> for full-screen access.</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-clay p-4 space-y-1">
+          <p class="font-serif font-bold text-espresso">Android (Chrome)</p>
+          <p class="text-xs text-bark leading-relaxed">1. Tap the <strong>&#8942; Menu</strong> in the top-right corner.<br/>2. Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION (z-90) ==================== -->
+  <div id="toast" class="hidden fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-toast bg-espresso text-linen px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold tracking-wide pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- 1. COMPLETE ISO-NUMERIC -> COUNTRY NAME DICTIONARY ----------
+      const ISO_TO_COUNTRY = {
+        '004': 'Afghanistan', '008': 'Albania', '012': 'Algeria', '024': 'Angola',
+        '032': 'Argentina', '036': 'Australia', '040': 'Austria', '050': 'Bangladesh',
+        '056': 'Belgium', '068': 'Bolivia', '076': 'Brazil', '100': 'Bulgaria',
+        '108': 'Burundi', '116': 'Cambodia', '120': 'Cameroon', '124': 'Canada',
+        '152': 'Chile', '156': 'China', '170': 'Colombia', '180': 'DR Congo',
+        '188': 'Costa Rica', '191': 'Croatia', '192': 'Cuba', '203': 'Czechia',
+        '208': 'Denmark', '214': 'Dominican Republic', '218': 'Ecuador', '818': 'Egypt',
+        '222': 'El Salvador', '231': 'Ethiopia', '246': 'Finland', '250': 'France',
+        '276': 'Germany', '288': 'Ghana', '300': 'Greece', '320': 'Guatemala',
+        '332': 'Haiti', '340': 'Honduras', '348': 'Hungary', '352': 'Iceland',
+        '356': 'India', '360': 'Indonesia', '372': 'Ireland', '376': 'Israel',
+        '380': 'Italy', '388': 'Jamaica', '392': 'Japan', '404': 'Kenya',
+        '410': 'South Korea', '418': 'Laos', '450': 'Madagascar', '454': 'Malawi',
+        '458': 'Malaysia', '484': 'Mexico', '504': 'Morocco', '528': 'Netherlands',
+        '554': 'New Zealand', '558': 'Nicaragua', '566': 'Nigeria', '578': 'Norway',
+        '591': 'Panama', '598': 'Papua New Guinea', '604': 'Peru', '608': 'Philippines',
+        '616': 'Poland', '620': 'Portugal', '642': 'Romania', '643': 'Russia',
+        '646': 'Rwanda', '682': 'Saudi Arabia', '702': 'Singapore', '703': 'Slovakia',
+        '705': 'Slovenia', '710': 'South Africa', '724': 'Spain', '144': 'Sri Lanka',
+        '752': 'Sweden', '756': 'Switzerland', '158': 'Taiwan', '834': 'Tanzania',
+        '764': 'Thailand', '792': 'Turkey', '800': 'Uganda', '804': 'Ukraine',
+        '784': 'United Arab Emirates', '826': 'United Kingdom', '840': 'United States',
+        '858': 'Uruguay', '862': 'Venezuela', '704': 'Vietnam', '887': 'Yemen',
+        '894': 'Zambia', '716': 'Zimbabwe'
+      };
+
+      const ALL_COUNTRIES = Object.values(ISO_TO_COUNTRY).sort();
+
+      // ---------- 2. UNIVERSAL GRIND COARSENESS & CONSTANTS ----------
+      const GRIND_LEVELS = [
+        { label: 'Extra Fine', level: 1, texture: 'powdered sugar' },
+        { label: 'Fine', level: 2, texture: 'table salt' },
+        { label: 'Medium-Fine', level: 3, texture: 'fine sand' },
+        { label: 'Medium', level: 4, texture: 'kosher salt' },
+        { label: 'Medium-Coarse', level: 5, texture: 'raw sugar' },
+        { label: 'Coarse', level: 6, texture: 'coarse sea salt' }
+      ];
+
+      const BREW_METHODS = [
+        'V60 Pour-over', 'AeroPress', 'Espresso', 'Kalita Wave', 'Chemex',
+        'Origami', 'French Press', 'Hario Switch', 'Moka Pot', 'Cold Brew'
+      ];
+
+      const DEFAULT_CATEGORIES = ['Juicy', 'Funky', 'Floral', 'Sweet', 'Boozy', 'Tea-like', 'Chocolatey', 'Nutty'];
+      const QUICK_NOTES = ['Bergamot', 'White Peach', 'Jasmine', 'Blackcurrant', 'Blood Orange', 'Honey', 'Dark Chocolate', 'Hazelnut', 'Mango', 'Hibiscus'];
+
+      // ---------- 3. SEED DATA (5 PROFILES, 9 DETAILED COFFEES) ----------
+      const SEED_USERS = [
+        {
+          uid: 'user-me',
+          name: 'Alex Lindqvist',
+          handle: '@alexbrews',
+          bio: 'Home pour-over enthusiast in Gothenburg. Chasing washed Ethiopians and bright Nordic roasts.',
+          following: ['user-linnea', 'user-kenji', 'user-sofia']
+        },
+        {
+          uid: 'user-linnea',
+          name: 'Linnea Holm',
+          handle: '@linneapours',
+          bio: 'Scandi light-roast devotee. V60 & AeroPress daily.',
+          following: ['user-me', 'user-kenji']
+        },
+        {
+          uid: 'user-kenji',
+          name: 'Kenji Sato',
+          handle: '@kenji_drip',
+          bio: 'Exploring anaerobic & thermal shock lots from Tokyo.',
+          following: ['user-me', 'user-mateo']
+        },
+        {
+          uid: 'user-sofia',
+          name: 'Sofia Vance',
+          handle: '@sofiacups',
+          bio: 'Flat-bottom brewer fan. Loves juicy Kenyan & Colombian coffees.',
+          following: ['user-linnea']
+        },
+        {
+          uid: 'user-mateo',
+          name: 'Mateo Cruz',
+          handle: '@mateoespresso',
+          bio: 'Home espresso & Chemex brewer in Amsterdam.',
+          following: ['user-kenji', 'user-sofia']
+        }
+      ];
+
+      const SEED_COFFEES = [
+        {
+          id: 'c-1',
+          authorUid: 'user-me',
+          name: 'Worka Sakaro Washed',
+          roasteryName: 'Morgon Coffee Roasters',
+          roasteryCity: 'Gothenburg',
+          roasteryCountry: 'Sweden',
+          roasteryWebsite: 'https://morgoncoffeeroasters.com',
+          originCountry: 'Ethiopia',
+          elevation: 'Gedeb · 2,100m',
+          process: 'Washed · Heirloom',
+          rating: 5.0,
+          categories: ['Floral', 'Juicy', 'Tea-like'],
+          notes: ['Bergamot', 'White Peach', 'Jasmine'],
+          brewMethod: 'V60 Pour-over',
+          doseGrams: 15,
+          waterMl: 250,
+          waterTempC: 94,
+          brewTime: '2:45',
+          grindCoarseness: 'Medium-Fine',
+          brewSteps: '45ml bloom for 40s. Pour to 150ml by 1:15, final pour to 250ml by 1:50 with a gentle swirl.',
+          likes: ['user-linnea', 'user-kenji'],
+          comments: [
+            { author: 'Linnea Holm', text: 'Tried this exact ratio this morning — the white peach note really pops as it cools!' }
+          ]
+        },
+        {
+          id: 'c-2',
+          authorUid: 'user-linnea',
+          name: 'Kapsokisio AA',
+          roasteryName: 'Tim Wendelboe',
+          roasteryCity: 'Oslo',
+          roasteryCountry: 'Norway',
+          roasteryWebsite: 'https://timwendelboe.no',
+          originCountry: 'Kenya',
+          elevation: 'Mt. Elgon · 1,850m',
+          process: 'Washed · SL28 & SL34',
+          rating: 4.5,
+          categories: ['Juicy', 'Sweet'],
+          notes: ['Blackcurrant', 'Red Currant', 'Grapefruit'],
+          brewMethod: 'AeroPress',
+          doseGrams: 14,
+          waterMl: 200,
+          waterTempC: 96,
+          brewTime: '1:45',
+          grindCoarseness: 'Fine',
+          brewSteps: 'Standard method. 200ml water, stir 3 times, steep 1:00, gentle press for 45 seconds.',
+          likes: ['user-me'],
+          comments: []
+        },
+        {
+          id: 'c-3',
+          authorUid: 'user-kenji',
+          name: 'Huila Pink Bourbon Thermal Shock',
+          roasteryName: 'Glitch Coffee & Roasters',
+          roasteryCity: 'Tokyo',
+          roasteryCountry: 'Japan',
+          roasteryWebsite: 'https://glitchcoffee.com',
+          originCountry: 'Colombia',
+          elevation: 'Huila · 1,920m',
+          process: 'Thermal Shock · Pink Bourbon',
+          rating: 5.0,
+          categories: ['Funky', 'Juicy', 'Floral'],
+          notes: ['Lychee', 'Strawberry', 'Rosewater'],
+          brewMethod: 'Origami',
+          doseGrams: 15,
+          waterMl: 240,
+          waterTempC: 90,
+          brewTime: '2:30',
+          grindCoarseness: 'Medium',
+          brewSteps: 'Lower temperature (90°C) keeps the aromatics clean. 50ml bloom 35s, 3 pulse pours.',
+          likes: ['user-me', 'user-sofia'],
+          comments: []
+        },
+        {
+          id: 'c-4',
+          authorUid: 'user-sofia',
+          name: 'El Paraiso Gesha',
+          roasteryName: 'La Cabra',
+          roasteryCity: 'Aarhus',
+          roasteryCountry: 'Denmark',
+          roasteryWebsite: 'https://lacabra.dk',
+          originCountry: 'Panama',
+          elevation: 'Boquete · 1,750m',
+          process: 'Washed · Gesha',
+          rating: 5.0,
+          categories: ['Floral', 'Tea-like', 'Sweet'],
+          notes: ['Orange Blossom', 'Honey', 'Mandarin'],
+          brewMethod: 'V60 Pour-over',
+          doseGrams: 15,
+          waterMl: 255,
+          waterTempC: 95,
+          brewTime: '2:55',
+          grindCoarseness: 'Medium-Fine',
+          brewSteps: 'High water temp unlocks the delicate florals. 45ml bloom, two slow center pours.',
+          likes: ['user-linnea'],
+          comments: []
+        },
+        {
+          id: 'c-5',
+          authorUid: 'user-mateo',
+          name: 'El Salvador Anaerobic Natural',
+          roasteryName: 'Friedhats Coffee',
+          roasteryCity: 'Amsterdam',
+          roasteryCountry: 'Netherlands',
+          roasteryWebsite: 'https://friedhats.com',
+          originCountry: 'Costa Rica',
+          elevation: 'Tarrazú · 1,800m',
+          process: 'Anaerobic Natural · Caturra',
+          rating: 4.5,
+          categories: ['Funky', 'Boozy', 'Sweet'],
+          notes: ['Mango', 'Rum Raisin', 'Cacao Nib'],
+          brewMethod: 'Hario Switch',
+          doseGrams: 16,
+          waterMl: 250,
+          waterTempC: 91,
+          brewTime: '2:40',
+          grindCoarseness: 'Medium',
+          brewSteps: 'Open valve: 50ml bloom 40s, pour to 140ml. Close valve at 1:10, pour to 250ml, release at 2:00.',
+          likes: ['user-kenji'],
+          comments: []
+        },
+        {
+          id: 'c-6',
+          authorUid: 'user-me',
+          name: 'Finca Santa Isabel',
+          roasteryName: 'The Barn',
+          roasteryCity: 'Berlin',
+          roasteryCountry: 'Germany',
+          roasteryWebsite: 'https://thebarn.de',
+          originCountry: 'Guatemala',
+          elevation: 'Cobán · 1,650m',
+          process: 'Washed · Caturra',
+          rating: 4.0,
+          categories: ['Sweet', 'Chocolatey'],
+          notes: ['Milk Chocolate', 'Red Apple', 'Caramel'],
+          brewMethod: 'Kalita Wave',
+          doseGrams: 18,
+          waterMl: 300,
+          waterTempC: 93,
+          brewTime: '3:00',
+          grindCoarseness: 'Medium',
+          brewSteps: 'Flat-bottom brewer highlights syrupy sweetness. 50ml bloom, 4 even pulse pours.',
+          likes: [],
+          comments: []
+        },
+        {
+          id: 'c-7',
+          authorUid: 'user-mateo',
+          name: 'Red Brick Espresso',
+          roasteryName: 'Square Mile Coffee',
+          roasteryCity: 'London',
+          roasteryCountry: 'United Kingdom',
+          roasteryWebsite: 'https://shop.squaremilecoffee.com',
+          originCountry: 'Brazil',
+          elevation: 'Minas Gerais · 1,200m',
+          process: 'Pulped Natural · Yellow Bourbon',
+          rating: 4.5,
+          categories: ['Chocolatey', 'Nutty', 'Sweet'],
+          notes: ['Hazelnut', 'Dark Chocolate', 'Brown Sugar'],
+          brewMethod: 'Espresso',
+          doseGrams: 18,
+          waterMl: 40,
+          waterTempC: 93,
+          brewTime: '0:29',
+          grindCoarseness: 'Fine',
+          brewSteps: '18g in, 40g out in 29 seconds at 9 bar. Creamy hazelnut finish.',
+          likes: ['user-me'],
+          comments: []
+        },
+        {
+          id: 'c-8',
+          authorUid: 'user-sofia',
+          name: 'Gasharu Honey',
+          roasteryName: 'Sey Coffee',
+          roasteryCity: 'New York',
+          roasteryCountry: 'United States',
+          roasteryWebsite: 'https://seycoffee.com',
+          originCountry: 'Rwanda',
+          elevation: 'Nyamasheke · 1,950m',
+          process: 'Honey · Red Bourbon',
+          rating: 4.5,
+          categories: ['Juicy', 'Floral', 'Sweet'],
+          notes: ['Hibiscus', 'Blood Orange', 'Cane Sugar'],
+          brewMethod: 'Chemex',
+          doseGrams: 24,
+          waterMl: 400,
+          waterTempC: 94,
+          brewTime: '3:45',
+          grindCoarseness: 'Medium-Coarse',
+          brewSteps: 'Thick Chemex filter yields crystal clarity. 60ml bloom 45s, spiral pours to 400ml.',
+          likes: ['user-me', 'user-linnea'],
+          comments: []
+        },
+        {
+          id: 'c-9',
+          authorUid: 'user-linnea',
+          name: 'Bensa Shantawene Natural',
+          roasteryName: 'Morgon Coffee Roasters',
+          roasteryCity: 'Gothenburg',
+          roasteryCountry: 'Sweden',
+          roasteryWebsite: 'https://morgoncoffeeroasters.com',
+          originCountry: 'Ethiopia',
+          elevation: 'Sidama · 2,200m',
+          process: 'Natural · 74158',
+          rating: 5.0,
+          categories: ['Juicy', 'Funky', 'Sweet'],
+          notes: ['Blueberry Jam', 'Jasmine', 'Cacao'],
+          brewMethod: 'V60 Pour-over',
+          doseGrams: 15,
+          waterMl: 250,
+          waterTempC: 92,
+          brewTime: '2:50',
+          grindCoarseness: 'Medium-Fine',
+          brewSteps: '45ml bloom for 40s, 3 gentle pours to 250ml to avoid over-extracting natural fines.',
+          likes: ['user-me', 'user-sofia'],
+          comments: []
+        }
+      ];
+
+      // ---------- 4. APPLICATION STATE ----------
+      const STORAGE_KEY = 'brewed_at_home_v2';
+      let state = {
+        activeView: 'map',
+        mapMode: 'roastery', // 'roastery' | 'growing'
+        scope: 'all',        // 'all' | 'following' | 'mine'
+        categoryFilter: 'All',
+        methodFilter: 'all',
+        guidesSavedOnly: false,
+        guidesMethodFilter: 'all',
+        feedSearch: '',
+        viewingUserUid: null,
+        selectedCountry: null,
+        hoveredCountry: null,
+        savedIds: ['c-1', 'c-3'],
+        users: SEED_USERS,
+        coffees: SEED_COFFEES
+      };
+
+      // Map D3 references
+      let mapFeatures = [];
+      let countryCentroids = {};
+      let svg, mapG, countriesG, arcsG, projection, pathGen, zoomBehavior;
+      let timerInterval = null;
+      let deferredInstallPrompt = null;
+
+      // ---------- 5. SAFE STORAGE HELPERS ----------
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.coffees) && parsed.coffees.length) state.coffees = parsed.coffees;
+            if (Array.isArray(parsed.users) && parsed.users.length) state.users = parsed.users;
+            if (Array.isArray(parsed.savedIds)) state.savedIds = parsed.savedIds;
+          }
+        } catch (e) {
+          // Fallback silently to in-memory state
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            coffees: state.coffees,
+            users: state.users,
+            savedIds: state.savedIds
+          }));
+        } catch (e) {
+          // Ignore storage quota / iframe restrictions
+        }
+      }
+
+      // ---------- 6. UTILITY FUNCTIONS ----------
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getCurrentUser() {
+        return state.users.find(u => u.uid === 'user-me') || state.users[0];
+      }
+
+      function getUserById(uid) {
+        return state.users.find(u => u.uid === uid) || { name: 'Home Brewer', handle: '@brewer' };
+      }
+
+      function getGrindMeta(val) {
+        const clean = String(val || 'Medium-Fine').split('·')[0].trim().toLowerCase();
+        return GRIND_LEVELS.find(g => g.label.toLowerCase() === clean) || GRIND_LEVELS[2];
+      }
+
+      function renderCoarsenessGauge(val) {
+        const meta = getGrindMeta(val);
+        const dots = Array.from({ length: 6 }, (_, i) => {
+          const filled = i < meta.level;
+          const size = 5 + i * 1.1;
+          return `<span class="inline-block rounded-full ${filled ? 'bg-espresso' : 'bg-clay'}" style="width:${size}px;height:${size}px;"></span>`;
+        }).join('');
+        return `
+          <span class="inline-flex items-center gap-1.5 text-xs">
+            <span class="inline-flex items-center gap-0.5" aria-hidden="true">${dots}</span>
+            <span class="font-semibold text-espresso">${esc(meta.label)}</span>
+            <span class="text-bark">· ${esc(meta.texture)}</span>
+          </span>
+        `;
+      }
+
+      function calcRatio(dose, water) {
+        const d = parseFloat(dose);
+        const w = parseFloat(water);
+        if (!d || !w) return '';
+        return `1:${(w / d).toFixed(1)}`;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
+      function copyToClipboard(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function getFilteredCoffees() {
+        const me = getCurrentUser();
+        return state.coffees.filter(c => {
+          if (state.viewingUserUid && c.authorUid !== state.viewingUserUid) return false;
+          if (!state.viewingUserUid) {
+            if (state.scope === 'mine' && c.authorUid !== me.uid) return false;
+            if (state.scope === 'following' && c.authorUid !== me.uid && !me.following.includes(c.authorUid)) return false;
+          }
+          if (state.categoryFilter !== 'All' && !(c.categories || []).includes(state.categoryFilter)) return false;
+          if (state.methodFilter !== 'all' && c.brewMethod !== state.methodFilter) return false;
+          return true;
+        });
+      }
+
+      function getCountryField() {
+        return state.mapMode === 'roastery' ? 'roasteryCountry' : 'originCountry';
+      }
+
+      function getCountryColor(count) {
+        if (!count) return '#E5DCCB';
+        if (state.mapMode === 'roastery') {
+          if (count === 1) return '#E3B79B';
+          if (count === 2) return '#C2764F';
+          if (count === 3) return '#9C4A2D';
+          return '#6E301B';
+        } else {
+          if (count === 1) return '#B8CEB4';
+          if (count === 2) return '#7FA37C';
+          if (count === 3) return '#4A6B4E';
+          return '#2C4631';
+        }
+      }
+
+      // ---------- 7. WORLD MAP RENDERING (D3 + TOPOJSON) ----------
+      async function initWorldMap() {
+        const overlay = document.getElementById('map-status-overlay');
+        const statusText = document.getElementById('map-status-text');
+        const retryBtn = document.getElementById('map-retry-btn');
+
+        overlay.classList.remove('hidden');
+        retryBtn.classList.add('hidden');
+        statusText.textContent = 'Loading world coffee atlas...';
+
+        try {
+          if (typeof d3 === 'undefined' || typeof topojson === 'undefined') {
+            throw new Error('Map libraries unavailable');
+          }
+          const resp = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+          if (!resp.ok) throw new Error('Network error');
+          const world = await resp.json();
+
+          mapFeatures = topojson.feature(world, world.objects.countries).features.filter(f => {
+            const id = String(f.id).padStart(3, '0');
+            return id !== '010'; // Exclude Antarctica for cleaner framing
+          });
+
+          svg = d3.select('#world-map-svg');
+          svg.selectAll('*').remove();
+
+          projection = d3.geoNaturalEarth1().fitExtent([[14, 14], [946, 466]], {
+            type: 'FeatureCollection',
+            features: mapFeatures
+          });
+          pathGen = d3.geoPath().projection(projection);
+
+          // Pre-compute country centroids
+          countryCentroids = {};
+          mapFeatures.forEach(f => {
+            const name = ISO_TO_COUNTRY[String(f.id).padStart(3, '0')];
+            if (name) {
+              const c = pathGen.centroid(f);
+              if (c && !isNaN(c[0]) && !isNaN(c[1])) {
+                countryCentroids[name] = c;
+              }
+            }
+          });
+
+          mapG = svg.append('g').attr('class', 'map-root');
+          countriesG = mapG.append('g').attr('class', 'countries-layer');
+          arcsG = mapG.append('g').attr('class', 'arcs-layer');
+
+          // Smooth zoom & pan without swallowing country taps
+          zoomBehavior = d3.zoom()
+            .scaleExtent([1, 7])
+            .translateExtent([[-120, -80], [1080, 560]])
+            .on('zoom', (event) => {
+              mapG.attr('transform', event.transform);
+            });
+          svg.call(zoomBehavior);
+
+          overlay.classList.add('hidden');
+          renderMapData();
+        } catch (err) {
+          statusText.textContent = 'Could not load map tiles. You can still browse active countries below or retry.';
+          retryBtn.classList.remove('hidden');
+          renderQuickCountryChips({});
+        }
+      }
+
+      function renderMapData() {
+        const filtered = getFilteredCoffees();
+        const field = getCountryField();
+        const counts = {};
+        filtered.forEach(c => {
+          const country = c[field];
+          if (country) counts[country] = (counts[country] || 0) + 1;
+        });
+
+        // Update legend & stats
+        const activeCount = Object.keys(counts).length;
+        document.getElementById('legend-title').textContent =
+          state.mapMode === 'roastery' ? 'Roastery Countries' : 'Growing Countries';
+        document.getElementById('map-stats-badge').textContent =
+          `${activeCount} ${activeCount === 1 ? 'country' : 'countries'} · ${filtered.length} coffees`;
+
+        const palette = state.mapMode === 'roastery'
+          ? ['#E3B79B', '#C2764F', '#9C4A2D', '#6E301B']
+          : ['#B8CEB4', '#7FA37C', '#4A6B4E', '#2C4631'];
+        document.getElementById('legend-swatches').innerHTML = palette
+          .map(hex => `<span class="h-2.5 flex-1 rounded-sm" style="background:${hex}"></span>`)
+          .join('');
+
+        renderQuickCountryChips(counts);
+
+        if (!countriesG || !mapFeatures.length) return;
+
+        const tooltip = document.getElementById('map-tooltip');
+        const ttCountry = document.getElementById('tooltip-country');
+        const ttMeta = document.getElementById('tooltip-meta');
+
+        countriesG.selectAll('path.country-path')
+          .data(mapFeatures, d => String(d.id).padStart(3, '0'))
+          .join('path')
+          .attr('class', d => {
+            const name = ISO_TO_COUNTRY[String(d.id).padStart(3, '0')];
+            return `country-path${name && name === state.selectedCountry ? ' is-selected' : ''}`;
+          })
+          .attr('d', pathGen)
+          .attr('fill', d => {
+            const name = ISO_TO_COUNTRY[String(d.id).padStart(3, '0')];
+            return getCountryColor(name ? (counts[name] || 0) : 0);
+          })
+          .on('mouseenter', function (event, d) {
+            const name = ISO_TO_COUNTRY[String(d.id).padStart(3, '0')];
+            if (!name) return;
+            state.hoveredCountry = name;
+            const n = counts[name] || 0;
+            ttCountry.textContent = name;
+            ttMeta.textContent = n
+              ? `${n} ${n === 1 ? 'coffee' : 'coffees'} ${state.mapMode === 'roastery' ? 'roasted' : 'grown'} here`
+              : 'No coffees logged yet · Tap to add';
+            tooltip.classList.remove('hidden');
+            renderTradeArcs(name, filtered);
+          })
+          .on('mousemove', function (event) {
+            const pad = 14;
+            let x = event.clientX + pad;
+            let y = event.clientY + pad;
+            if (x + 210 > window.innerWidth) x = event.clientX - 210;
+            if (y + 70 > window.innerHeight) y = event.clientY - 70;
+            tooltip.style.left = `${x}px`;
+            tooltip.style.top = `${y}px`;
+          })
+          .on('mouseleave', function () {
+            state.hoveredCountry = null;
+            tooltip.classList.add('hidden');
+            renderTradeArcs(state.selectedCountry, filtered);
+          })
+          .on('click', function (event, d) {
+            event.stopPropagation();
+            const name = ISO_TO_COUNTRY[String(d.id).padStart(3, '0')];
+            if (!name) return;
+            openCountryDrawer(name);
+          });
+
+        renderTradeArcs(state.selectedCountry, filtered);
+      }
+
+      function renderTradeArcs(focusCountry, filteredCoffees) {
+        if (!arcsG) return;
+        arcsG.selectAll('*').remove();
+        if (!focusCountry) return;
+
+        const field = getCountryField();
+        const otherField = state.mapMode === 'roastery' ? 'originCountry' : 'roasteryCountry';
+        const matching = filteredCoffees.filter(c => c[field] === focusCountry);
+        const strokeColor = state.mapMode === 'roastery' ? '#9C4A2D' : '#4A6B4E';
+
+        const pairs = new Set();
+        matching.forEach(c => {
+          const from = countryCentroids[c[field]];
+          const to = countryCentroids[c[otherField]];
+          if (!from || !to || c[field] === c[otherField]) return;
+          const key = `${c[field]}->${c[otherField]}`;
+          if (pairs.has(key)) return;
+          pairs.add(key);
+
+          const mx = (from[0] + to[0]) / 2;
+          const my = (from[1] + to[1]) / 2 - Math.min(85, Math.hypot(to[0] - from[0], to[1] - from[1]) * 0.22);
+
+          arcsG.append('path')
+            .attr('class', 'trade-arc')
+            .attr('stroke', strokeColor)
+            .attr('d', `M ${from[0]},${from[1]} Q ${mx},${my} ${to[0]},${to[1]}`);
+
+          arcsG.append('circle')
+            .attr('cx', to[0])
+            .attr('cy', to[1])
+            .attr('r', 3.2)
+            .attr('fill', '#C68B3E')
+            .attr('stroke', '#FAF6EE')
+            .attr('stroke-width', 1.2)
+            .style('pointer-events', 'none');
+        });
+      }
+
+      function renderQuickCountryChips(counts) {
+        const container = document.getElementById('quick-country-chips');
+        const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        if (!entries.length) {
+          container.innerHTML = `<span class="text-xs text-bark italic">No countries match current filters.</span>`;
+          return;
+        }
+        container.innerHTML = entries.map(([country, count]) => `
+          <button type="button" data-quick-country="${esc(country)}"
+            class="shrink-0 px-2.5 py-1 rounded-full text-xs font-medium bg-linen border border-clay hover:border-espresso text-espresso transition flex items-center gap-1.5">
+            <span>${esc(country)}</span>
+            <span class="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-parchment text-bark">${count}</span>
+          </button>
+        `).join('');
+
+        container.querySelectorAll('[data-quick-country]').forEach(btn => {
+          btn.addEventListener('click', () => openCountryDrawer(btn.dataset.quickCountry));
+        });
+      }
+
+      // ---------- 8. COUNTRY DETAIL DRAWER ----------
+      function openCountryDrawer(countryName) {
+        state.selectedCountry = countryName;
+        renderMapData();
+
+        const field = getCountryField();
+        const list = getFilteredCoffees().filter(c => c[field] === countryName);
+
+        const badge = document.getElementById('drawer-mode-badge');
+        if (state.mapMode === 'roastery') {
+          badge.textContent = 'Roastery Country';
+          badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider mb-1 bg-terracotta-100 text-terracotta-800';
+        } else {
+          badge.textContent = 'Growing Country';
+          badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider mb-1 bg-moss-100 text-moss-800';
+        }
+
+        document.getElementById('drawer-country-name').textContent = countryName;
+        const avg = list.length ? (list.reduce((s, c) => s + Number(c.rating || 0), 0) / list.length).toFixed(1) : '—';
+        document.getElementById('drawer-country-stats').textContent = `${list.length} ${list.length === 1 ? 'coffee' : 'coffees'} · ★ ${avg} avg`;
+
+        const listEl = document.getElementById('drawer-coffee-list');
+        if (!list.length) {
+          listEl.innerHTML = `
+            <div class="text-center py-10 px-4 bg-parchment/50 rounded-2xl border border-dashed border-clay">
+              <p class="font-serif text-base font-semibold text-espresso">No coffees logged for ${esc(countryName)} yet</p>
+              <p class="text-xs text-bark mt-1">Be the first to add a tasting note &amp; brew guide!</p>
+            </div>
+          `;
+        } else {
+          listEl.innerHTML = list.map(c => renderCompactCoffeeCard(c, true)).join('');
+          bindCoffeeCardActions(listEl);
+        }
+
+        document.getElementById('country-drawer-backdrop').classList.remove('hidden');
+        document.getElementById('country-drawer').classList.remove('hidden');
+      }
+
+      function closeCountryDrawer() {
+        state.selectedCountry = null;
+        document.getElementById('country-drawer-backdrop').classList.add('hidden');
+        document.getElementById('country-drawer').classList.add('hidden');
+        renderMapData();
+      }
+
+      // ---------- 9. REUSABLE COFFEE CARD RENDERER ----------
+      function renderCompactCoffeeCard(c, showCounterpartPill = false) {
+        const author = getUserById(c.authorUid);
+        const ratio = calcRatio(c.doseGrams, c.waterMl);
+        const counterpartLabel = state.mapMode === 'roastery'
+          ? `Grown in ${c.originCountry} →`
+          : `Roasted in ${c.roasteryCountry} →`;
+        const counterpartTarget = state.mapMode === 'roastery' ? c.originCountry : c.roasteryCountry;
+
+        return `
+          <article class="bg-white rounded-2xl border border-clay p-4 shadow-xs hover:border-bark/50 transition flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <button type="button" data-open-detail="${esc(c.id)}" class="text-left font-serif text-base font-bold text-espresso hover:text-terracotta-600 transition leading-snug">
+                    ${esc(c.name)}
+                  </button>
+                  <p class="text-xs text-bark truncate mt-0.5">${esc(c.roasteryName)}${c.roasteryCity ? ` · ${esc(c.roasteryCity)}` : ''}</p>
+                </div>
+                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-parchment border border-clay font-mono text-xs font-semibold text-espresso">
+                  <span class="text-ochre">★</span> ${Number(c.rating).toFixed(1)}
+                </span>
+              </div>
+
+              <!-- Categories & Notes -->
+              <div class="flex flex-wrap gap-1 mt-2.5">
+                ${(c.categories || []).map(cat => `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-terracotta-100/80 text-terracotta-800">${esc(cat)}</span>`).join('')}
+                ${(c.notes || []).slice(0, 3).map(n => `<span class="px-2 py-0.5 rounded-full text-[11px] bg-parchment text-bark border border-clay/60">${esc(n)}</span>`).join('')}
+              </div>
+
+              <!-- Metric Brew Summary -->
+              <div class="mt-3 px-2.5 py-2 rounded-xl bg-parchment/80 border border-clay/70 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-espresso">
+                  <span class="font-semibold">${esc(c.brewMethod)}</span>
+                  <span class="text-clay">·</span>
+                  <span>${c.doseGrams}g:${c.waterMl}ml${ratio ? ` (${ratio})` : ''}</span>
+                  <span class="text-clay">·</span>
+                  <span>${c.waterTempC}°C</span>
+                  <span class="text-clay">·</span>
+                  <span>${esc(c.brewTime)}</span>
+                </div>
+                <div>${renderCoarsenessGauge(c.grindCoarseness)}</div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-clay/60 text-xs">
+              <span class="text-bark truncate">by <strong class="text-espresso">${esc(author.name)}</strong></span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${showCounterpartPill ? `
+                  <button type="button" data-jump-country="${esc(counterpartTarget)}"
+                    class="px-2.5 py-1 rounded-lg bg-moss-100 text-moss-800 font-semibold text-[11px] hover:bg-moss-200 transition">
+                    ${esc(counterpartLabel)}
+                  </button>
+                ` : ''}
+                <button type="button" data-open-detail="${esc(c.id)}"
+                  class="px-2.5 py-1 rounded-lg bg-parchment border border-clay text-espresso font-semibold text-[11px] hover:bg-kraft transition">
+                  Brew Guide
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      function bindCoffeeCardActions(root) {
+        root.querySelectorAll('[data-open-detail]').forEach(btn => {
+          btn.addEventListener('click', () => openDetailModal(btn.dataset.openDetail));
+        });
+        root.querySelectorAll('[data-jump-country]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.jumpCountry;
+            state.mapMode = state.mapMode === 'roastery' ? 'growing' : 'roastery';
+            syncMapModeButtons();
+            openCountryDrawer(target);
+          });
+        });
+      }
+
+      // ---------- 10. COFFEE FIELD CARD DETAIL MODAL & LIVE TIMER ----------
+      function clearBrewTimer() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+      }
+
+      function parseTargetSeconds(str) {
+        const match = String(str || '').match(/(\d+):(\d{2})/);
+        if (!match) return 165;
+        return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      }
+
+      function formatSeconds(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+
+      function openDetailModal(coffeeId) {
+        clearBrewTimer();
+        const c = state.coffees.find(item => item.id === coffeeId);
+        if (!c) return;
+
+        const me = getCurrentUser();
+        const author = getUserById(c.authorUid);
+        const isMine = c.authorUid === me.uid;
+        const isLiked = (c.likes || []).includes(me.uid);
+        const isSaved = state.savedIds.includes(c.id);
+        const ratio = calcRatio(c.doseGrams, c.waterMl);
+        const targetSec = parseTargetSeconds(c.brewTime);
+
+        document.getElementById('detail-roastery-meta').textContent =
+          `${c.roasteryName} · ${c.roasteryCity ? c.roasteryCity + ', ' : ''}${c.roasteryCountry}`;
+        document.getElementById('detail-coffee-name').textContent = c.name;
+
+        const body = document.getElementById('detail-modal-body');
+        body.innerHTML = `
+          <!-- Top Meta & Rating -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-full bg-moss-100 text-moss-800 font-semibold">Origin: ${esc(c.originCountry)}</span>
+              ${c.elevation ? `<span class="px-2.5 py-1 rounded-full bg-parchment border border-clay text-bark">${esc(c.elevation)}</span>` : ''}
+              ${c.process ? `<span class="px-2.5 py-1 rounded-full bg-parchment border border-clay text-bark">${esc(c.process)}</span>` : ''}
+            </div>
+            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-parchment border border-clay font-mono text-sm font-bold text-espresso">
+              <span class="text-ochre">★</span> ${Number(c.rating).toFixed(1)} / 5
+            </span>
+          </div>
+
+          <!-- Roastery Link & Tasting Notes -->
+          <div class="bg-white rounded-2xl border border-clay p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="text-bark">Logged by <strong class="text-espresso">${esc(author.name)}</strong> (${esc(author.handle)})</span>
+              ${c.roasteryWebsite ? `<a href="${esc(c.roasteryWebsite)}" target="_blank" rel="noopener noreferrer" class="text-terracotta-600 font-semibold hover:underline">Visit Roastery Website ↗</a>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${(c.categories || []).map(cat => `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-terracotta-100 text-terracotta-800">${esc(cat)}</span>`).join('')}
+              ${(c.notes || []).map(n => `<span class="px-2.5 py-0.5 rounded-full text-xs bg-parchment text-espresso border border-clay">${esc(n)}</span>`).join('')}
+            </div>
+          </div>
+
+          <!-- Metric Brew Guide & Live Timer -->
+          <div class="bg-parchment/80 rounded-2xl border border-clay p-4 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-serif text-lg font-bold text-espresso">${esc(c.brewMethod)} Recipe</h3>
+              <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-linen border border-clay text-terracotta-600">Ratio ${ratio || '1:16'}</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs">
+              <div class="bg-linen rounded-xl border border-clay p-2.5">
+                <span class="text-[10px] uppercase text-bark block">Dose</span>
+                <strong class="text-sm text-espresso">${c.doseGrams} g</strong>
+              </div>
+              <div class="bg-linen rounded-xl border border-clay p-2.5">
+                <span class="text-[10px] uppercase text-bark block">Water</span>
+                <strong class="text-sm text-espresso">${c.waterMl} ml</strong>
+              </div>
+              <div class="bg-linen rounded-xl border border-clay p-2.5">
+                <span class="text-[10px] uppercase text-bark block">Temp</span>
+                <strong class="text-sm text-espresso">${c.waterTempC} °C</strong>
+              </div>
+              <div class="bg-linen rounded-xl border border-clay p-2.5">
+                <span class="text-[10px] uppercase text-bark block">Approx. Time</span>
+                <strong class="text-sm text-espresso">${esc(c.brewTime)}</strong>
+              </div>
+            </div>
+
+            <div class="bg-linen rounded-xl border border-clay px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-bark">Grind Coarseness</span>
+              ${renderCoarsenessGauge(c.grindCoarseness)}
+            </div>
+
+            ${c.brewSteps ? `<p class="text-sm text-espresso leading-relaxed bg-white p-3.5 rounded-xl border border-clay/80">${esc(c.brewSteps)}</p>` : ''}
+
+            <!-- Live Brew Timer -->
+            <div class="bg-espresso text-linen rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <span class="text-[10px] uppercase tracking-wider text-parchment/70 block">Live Brew Timer</span>
+                  <span id="timer-display" class="font-mono text-2xl font-bold">0:00</span>
+                  <span class="font-mono text-xs text-parchment/70 ml-1">/ ${formatSeconds(targetSec)}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="timer-toggle-btn" class="px-3.5 py-2 rounded-xl bg-ochre text-espresso font-semibold text-xs hover:opacity-90 transition">Start</button>
+                  <button type="button" id="timer-reset-btn" class="px-3 py-2 rounded-xl bg-bark/60 text-linen font-semibold text-xs hover:bg-bark transition">Reset</button>
+                </div>
+              </div>
+              <div class="w-full h-1.5 bg-bark/50 rounded-full overflow-hidden">
+                <div id="timer-progress" class="h-full bg-ochre transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Social Actions -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="detail-like-btn" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${isLiked ? 'bg-terracotta-600 text-linen border-terracotta-600' : 'bg-white border-clay text-espresso hover:bg-kraft'}">
+              ${isLiked ? '♥ Liked' : '♡ Like'} (${(c.likes || []).length})
+            </button>
+            <button type="button" id="detail-save-btn" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${isSaved ? 'bg-moss-600 text-linen border-moss-600' : 'bg-white border-clay text-espresso hover:bg-kraft'}">
+              ${isSaved ? '★ Saved Guide' : '☆ Save Guide'}
+            </button>
+            <button type="button" id="detail-clone-btn" class="px-3.5 py-2 rounded-xl bg-parchment border border-clay text-xs font-semibold text-espresso hover:bg-kraft transition">
+              Brew &amp; Log My Version
+            </button>
+            <button type="button" id="detail-share-btn" class="px-3.5 py-2 rounded-xl bg-parchment border border-clay text-xs font-semibold text-espresso hover:bg-kraft transition">
+              Copy Guide
+            </button>
+            ${isMine ? `
+              <button type="button" id="detail-edit-btn" class="px-3 py-2 rounded-xl bg-white border border-clay text-xs font-semibold text-bark hover:text-espresso">Edit</button>
+              <button type="button" id="detail-delete-btn" class="px-3 py-2 rounded-xl bg-white border border-clay text-xs font-semibold text-terracotta-800 hover:bg-terracotta-100">Delete</button>
+            ` : ''}
+          </div>
+
+          <!-- Community Comments -->
+          <div class="space-y-3 pt-2 border-t border-clay">
+            <h4 class="font-serif text-base font-bold text-espresso">Community Notes (${(c.comments || []).length})</h4>
+            <div class="space-y-2">
+              ${(c.comments || []).length ? c.comments.map(cm => `
+                <div class="bg-white rounded-xl border border-clay p-3 text-xs">
+                  <strong class="text-espresso">${esc(cm.author)}</strong>
+                  <p class="text-bark mt-0.5">${esc(cm.text)}</p>
+                </div>
+              `).join('') : '<p class="text-xs text-bark italic">No notes yet. Share how this brewed for you!</p>'}
+            </div>
+            <form id="detail-comment-form" class="flex gap-2">
+              <input type="text" id="detail-comment-input" required placeholder="Add a tasting or brew tip..."
+                class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-clay text-xs focus:outline-none focus:ring-2 focus:ring-terracotta-400" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-espresso text-linen text-xs font-semibold">Post</button>
+            </form>
+          </div>
+        `;
+
+        // Live Timer Logic
+        let elapsed = 0;
+        let running = false;
+        const displayEl = document.getElementById('timer-display');
+        const toggleBtn = document.getElementById('timer-toggle-btn');
+        const resetBtn = document.getElementById('timer-reset-btn');
+        const progEl = document.getElementById('timer-progress');
+
+        toggleBtn.addEventListener('click', () => {
+          if (running) {
+            clearBrewTimer();
+            running = false;
+            toggleBtn.textContent = 'Resume';
+          } else {
+            running = true;
+            toggleBtn.textContent = 'Pause';
+            timerInterval = setInterval(() => {
+              elapsed += 1;
+              displayEl.textContent = formatSeconds(elapsed);
+              const pct = Math.min(100, (elapsed / targetSec) * 100);
+              progEl.style.width = `${pct}%`;
+            }, 1000);
+          }
+        });
+
+        resetBtn.addEventListener('click', () => {
+          clearBrewTimer();
+          running = false;
+          elapsed = 0;
+          displayEl.textContent = '0:00';
+          progEl.style.width = '0%';
+          toggleBtn.textContent = 'Start';
+        });
+
+        // Social Actions
+        document.getElementById('detail-like-btn').addEventListener('click', () => {
+          c.likes = c.likes || [];
+          const idx = c.likes.indexOf(me.uid);
+          if (idx >= 0) c.likes.splice(idx, 1);
+          else c.likes.push(me.uid);
+          saveState();
+          openDetailModal(c.id);
+        });
+
+        document.getElementById('detail-save-btn').addEventListener('click', () => {
+          const idx = state.savedIds.indexOf(c.id);
+          if (idx >= 0) { state.savedIds.splice(idx, 1); showToast('Removed from saved guides'); }
+          else { state.savedIds.push(c.id); showToast('Saved to Brew Guides'); }
+          saveState();
+          openDetailModal(c.id);
+          renderAllViews();
+        });
+
+        document.getElementById('detail-clone-btn').addEventListener('click', () => {
+          closeDetailModal();
+          openCoffeeFormModal(null, c);
+        });
+
+        document.getElementById('detail-share-btn').addEventListener('click', () => {
+          const g = getGrindMeta(c.grindCoarseness);
+          const text = `Brewed at Home — ${c.name} by ${c.roasteryName} (${c.originCountry}) · ★ ${c.rating}/5\n${c.brewMethod}: ${c.doseGrams}g:${c.waterMl}ml · ${c.waterTempC}°C · ${g.label} (${g.texture}) · ${c.brewTime}`;
+          copyToClipboard(text);
+          showToast('Brew guide copied to clipboard!');
+        });
+
+        if (isMine) {
+          document.getElementById('detail-edit-btn').addEventListener('click', () => {
+            closeDetailModal();
+            openCoffeeFormModal(c);
+          });
+          document.getElementById('detail-delete-btn').addEventListener('click', () => {
+            state.coffees = state.coffees.filter(item => item.id !== c.id);
+            saveState();
+            closeDetailModal();
+            renderAllViews();
+            showToast('Coffee deleted');
+          });
+        }
+
+        document.getElementById('detail-comment-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('detail-comment-input');
+          const txt = inp.value.trim();
+          if (!txt) return;
+          c.comments = c.comments || [];
+          c.comments.push({ author: me.name, text: txt });
+          saveState();
+          openDetailModal(c.id);
+        });
+
+        document.getElementById('detail-modal').classList.remove('hidden');
+      }
+
+      function closeDetailModal() {
+        clearBrewTimer();
+        document.getElementById('detail-modal').classList.add('hidden');
+      }
+
+      // ---------- 11. LOG / EDIT COFFEE MODAL ----------
+      let selectedFormCategories = new Set(['Juicy']);
+
+      function renderFormCategories() {
+        const wrap = document.getElementById('f-categories-wrap');
+        const allCats = Array.from(new Set([...DEFAULT_CATEGORIES, ...selectedFormCategories]));
+        wrap.innerHTML = allCats.map(cat => {
+          const active = selectedFormCategories.has(cat);
+          return `
+            <button type="button" data-form-cat="${esc(cat)}"
+              class="px-3 py-1 rounded-full text-xs font-semibold border transition ${active ? 'bg-terracotta-600 text-linen border-terracotta-600' : 'bg-white text-bark border-clay hover:border-espresso'}">
+              ${esc(cat)}
+            </button>
+          `;
+        }).join('');
+        wrap.querySelectorAll('[data-form-cat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const cat = btn.dataset.formCat;
+            if (selectedFormCategories.has(cat)) selectedFormCategories.delete(cat);
+            else selectedFormCategories.add(cat);
+            renderFormCategories();
+          });
+        });
+      }
+
+      function updateFormRatioPreview() {
+        const dose = document.getElementById('f-dose').value;
+        const water = document.getElementById('f-water').value;
+        const ratio = calcRatio(dose, water);
+        document.getElementById('f-ratio-preview').textContent = ratio ? `Ratio ${ratio}` : 'Ratio —';
+      }
+
+      function openCoffeeFormModal(editCoffee = null, cloneCoffee = null, prefillCountry = null) {
+        const form = document.getElementById('coffee-form');
+        form.reset();
+
+        const src = editCoffee || cloneCoffee || {};
+        document.getElementById('form-modal-title').textContent = editCoffee
+          ? 'Edit Coffee'
+          : (cloneCoffee ? 'Brew & Log Your Version' : 'Log a Coffee');
+
+        document.getElementById('f-id').value = editCoffee ? editCoffee.id : '';
+        document.getElementById('f-name').value = src.name || '';
+        document.getElementById('f-roastery-name').value = src.roasteryName || '';
+        document.getElementById('f-roastery-city').value = src.roasteryCity || '';
+        document.getElementById('f-roastery-website').value = src.roasteryWebsite || '';
+        document.getElementById('f-roastery-country').value = src.roasteryCountry || (prefillCountry && state.mapMode === 'roastery' ? prefillCountry : '');
+        document.getElementById('f-origin-country').value = src.originCountry || (prefillCountry && state.mapMode === 'growing' ? prefillCountry : '');
+        document.getElementById('f-process').value = src.process || '';
+        document.getElementById('f-elevation').value = src.elevation || '';
+        document.getElementById('f-rating').value = src.rating || 4.5;
+        document.getElementById('f-rating-label').textContent = Number(src.rating || 4.5).toFixed(1);
+        document.getElementById('f-notes').value = (src.notes || []).join(', ');
+        document.getElementById('f-brew-method').value = src.brewMethod || 'V60 Pour-over';
+        document.getElementById('f-dose').value = src.doseGrams || 15;
+        document.getElementById('f-water').value = src.waterMl || 250;
+        document.getElementById('f-temp').value = src.waterTempC || 94;
+        document.getElementById('f-time').value = src.brewTime || '2:45';
+        document.getElementById('f-grind').value = getGrindMeta(src.grindCoarseness).label;
+        document.getElementById('f-steps').value = src.brewSteps || '';
+
+        selectedFormCategories = new Set(src.categories && src.categories.length ? src.categories : ['Juicy']);
+        renderFormCategories();
+        updateFormRatioPreview();
+
+        document.getElementById('coffee-form-modal').classList.remove('hidden');
+      }
+
+      function closeCoffeeFormModal() {
+        document.getElementById('coffee-form-modal').classList.add('hidden');
+      }
+
+      // ---------- 12. SECONDARY VIEWS (FEED, GUIDES, COMMUNITY, PROFILE) ----------
+      function renderFeedView() {
+        const q = state.feedSearch.trim().toLowerCase();
+        const list = state.coffees.filter(c => {
+          if (!q) return true;
+          const hay = `${c.name} ${c.roasteryName} ${c.roasteryCountry} ${c.originCountry} ${(c.notes || []).join(' ')} ${(c.categories || []).join(' ')}`.toLowerCase();
+          return hay.includes(q);
+        });
+        const grid = document.getElementById('feed-grid');
+        grid.innerHTML = list.length
+          ? list.map(c => renderCompactCoffeeCard(c, false)).join('')
+          : '<p class="text-sm text-bark col-span-full py-8 text-center">No coffees match your search.</p>';
+        bindCoffeeCardActions(grid);
+      }
+
+      function renderGuidesView() {
+        const list = state.coffees.filter(c => {
+          if (state.guidesSavedOnly && !state.savedIds.includes(c.id)) return false;
+          if (state.guidesMethodFilter !== 'all' && c.brewMethod !== state.guidesMethodFilter) return false;
+          return true;
+        });
+        const grid = document.getElementById('guides-grid');
+        grid.innerHTML = list.length
+          ? list.map(c => renderCompactCoffeeCard(c, false)).join('')
+          : '<p class="text-sm text-bark col-span-full py-8 text-center">No brew guides match this filter.</p>';
+        bindCoffeeCardActions(grid);
+      }
+
+      function renderCommunityView() {
+        const me = getCurrentUser();
+        const grid = document.getElementById('community-grid');
+        grid.innerHTML = state.users.map(u => {
+          const isMe = u.uid === me.uid;
+          const isFollowing = me.following.includes(u.uid);
+          const count = state.coffees.filter(c => c.authorUid === u.uid).length;
+          return `
+            <div class="bg-linen rounded-2xl border border-clay p-5 flex flex-col justify-between gap-4 shadow-xs">
+              <div class="flex items-start gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-terracotta-600 text-linen font-serif text-lg font-bold flex items-center justify-center shrink-0">
+                  ${esc(u.name.charAt(0))}
+                </div>
+                <div class="min-w-0">
+                  <h3 class="font-serif text-base font-bold text-espresso truncate">${esc(u.name)}</h3>
+                  <p class="text-xs font-mono text-bark">${esc(u.handle)} · ${count} coffees</p>
+                  <p class="text-xs text-espresso/80 mt-1.5 leading-relaxed">${esc(u.bio)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pt-2 border-t border-clay/60">
+                <button type="button" data-view-atlas="${esc(u.uid)}"
+                  class="flex-1 py-2 rounded-xl bg-parchment border border-clay text-xs font-semibold text-espresso hover:bg-kraft transition">
+                  View Atlas
+                </button>
+                ${!isMe ? `
+                  <button type="button" data-toggle-follow="${esc(u.uid)}"
+                    class="flex-1 py-2 rounded-xl text-xs font-semibold transition ${isFollowing ? 'bg-moss-600 text-linen' : 'bg-espresso text-linen hover:bg-bark'}">
+                    ${isFollowing ? 'Following ✓' : 'Follow'}
+                  </button>
+                ` : '<span class="flex-1 text-center text-xs font-semibold text-bark">You</span>'}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-toggle-follow]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const uid = btn.dataset.toggleFollow;
+            const idx = me.following.indexOf(uid);
+            if (idx >= 0) me.following.splice(idx, 1);
+            else me.following.push(uid);
+            saveState();
+            renderAllViews();
+          });
+        });
+
+        grid.querySelectorAll('[data-view-atlas]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.viewingUserUid = btn.dataset.viewAtlas;
+            const u = getUserById(state.viewingUserUid);
+            document.getElementById('user-atlas-name').textContent = u.name;
+            document.getElementById('user-atlas-banner').classList.remove('hidden');
+            switchView('map');
+          });
+        });
+      }
+
+      function renderProfileView() {
+        const me = getCurrentUser();
+        const myCoffees = state.coffees.filter(c => c.authorUid === me.uid);
+        const countries = new Set();
+        myCoffees.forEach(c => {
+          if (c.roasteryCountry) countries.add(c.roasteryCountry);
+          if (c.originCountry) countries.add(c.originCountry);
+        });
+
+        document.getElementById('profile-avatar').textContent = me.name.charAt(0).toUpperCase();
+        document.getElementById('profile-name').textContent = me.name;
+        document.getElementById('profile-handle').textContent = me.handle;
+        document.getElementById('profile-bio').textContent = me.bio;
+
+        document.getElementById('stat-logged').textContent = myCoffees.length;
+        document.getElementById('stat-countries').textContent = countries.size;
+        document.getElementById('stat-saved').textContent = state.savedIds.length;
+        document.getElementById('stat-following').textContent = me.following.length;
+
+        const grid = document.getElementById('profile-coffees-grid');
+        grid.innerHTML = myCoffees.length
+          ? myCoffees.map(c => renderCompactCoffeeCard(c, false)).join('')
+          : '<p class="text-sm text-bark col-span-full py-6">You haven\'t logged any coffees yet. Tap + Log Coffee to start your atlas!</p>';
+        bindCoffeeCardActions(grid);
+      }
+
+      // ---------- 13. VIEW SWITCHING & SYNC ----------
+      function switchView(viewName) {
+        state.activeView = viewName;
+        document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+        const target = document.getElementById(`view-${viewName}`);
+        if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.desktop-nav-btn').forEach(btn => {
+          const active = btn.dataset.view === viewName;
+          btn.className = `desktop-nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition ${active ? 'bg-espresso text-linen shadow-xs' : 'text-bark hover:text-espresso'}`;
+        });
+
+        document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+          const active = btn.dataset.view === viewName;
+          btn.className = `mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[46px] text-[11px] transition ${active ? 'text-terracotta-600 font-bold' : 'text-bark font-medium'}`;
+        });
+
+        renderAllViews();
+      }
+
+      function syncMapModeButtons() {
+        const rBtn = document.getElementById('mode-roastery-btn');
+        const gBtn = document.getElementById('mode-growing-btn');
+        const brandIcon = document.getElementById('brand-icon');
+        if (state.mapMode === 'roastery') {
+          rBtn.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-linen text-espresso shadow-xs border border-clay';
+          gBtn.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center justify-center gap-2 text-bark hover:text-espresso';
+          brandIcon.className = 'w-9 h-9 rounded-xl bg-terracotta-600 text-linen flex items-center justify-center shadow-sm transition-colors';
+        } else {
+          gBtn.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-linen text-espresso shadow-xs border border-clay';
+          rBtn.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center justify-center gap-2 text-bark hover:text-espresso';
+          brandIcon.className = 'w-9 h-9 rounded-xl bg-moss-600 text-linen flex items-center justify-center shadow-sm transition-colors';
+        }
+      }
+
+      function syncScopeButtons() {
+        document.querySelectorAll('.scope-btn').forEach(btn => {
+          const active = btn.dataset.scope === state.scope;
+          btn.className = `scope-btn px-2.5 py-1.5 rounded-lg transition ${active ? 'bg-linen text-espresso font-semibold shadow-xs' : 'text-bark hover:text-espresso'}`;
+        });
+      }
+
+      function renderCategoryPills() {
+        const wrap = document.getElementById('map-category-pills');
+        const cats = ['All', ...DEFAULT_CATEGORIES];
+        wrap.innerHTML = cats.map(cat => {
+          const active = state.categoryFilter === cat;
+          return `
+            <button type="button" data-map-cat="${esc(cat)}"
+              class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${active ? 'bg-espresso text-linen border-espresso' : 'bg-parchment text-bark border-clay hover:border-espresso'}">
+              ${esc(cat)}
+            </button>
+          `;
+        }).join('');
+        wrap.querySelectorAll('[data-map-cat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.categoryFilter = btn.dataset.mapCat;
+            renderCategoryPills();
+            renderMapData();
+          });
+        });
+      }
+
+      function renderAllViews() {
+        renderMapData();
+        renderFeedView();
+        renderGuidesView();
+        renderCommunityView();
+        renderProfileView();
+      }
+
+      // ---------- 14. EVENT BINDINGS & PWA SETUP ----------
+      function setupStaticOptions() {
+        document.getElementById('countries-datalist').innerHTML = ALL_COUNTRIES
+          .map(c => `<option value="${esc(c)}"></option>`).join('');
+
+        const methodOpts = BREW_METHODS.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+        document.getElementById('f-brew-method').innerHTML = methodOpts;
+        document.getElementById('map-method-filter').innerHTML = `<option value="all">All Brew Methods</option>${methodOpts}`;
+        document.getElementById('guides-method-filter').innerHTML = `<option value="all">All Methods</option>${methodOpts}`;
+
+        document.getElementById('f-quick-notes').innerHTML = QUICK_NOTES.map(n => `
+          <button type="button" data-quick-note="${esc(n)}"
+            class="px-2.5 py-1 rounded-full text-[11px] bg-parchment border border-clay text-bark hover:bg-kraft transition">+ ${esc(n)}</button>
+        `).join('');
+
+        document.querySelectorAll('[data-quick-note]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const inp = document.getElementById('f-notes');
+            const cur = inp.value.split(',').map(s => s.trim()).filter(Boolean);
+            if (!cur.includes(btn.dataset.quickNote)) cur.push(btn.dataset.quickNote);
+            inp.value = cur.join(', ');
+          });
+        });
+      }
+
+      function bindEvents() {
+        // Navigation
+        document.getElementById('brand-btn').addEventListener('click', () => switchView('map'));
+        document.querySelectorAll('.desktop-nav-btn, .mobile-nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchView(btn.dataset.view));
+        });
+
+        // Map Mode & Filters
+        document.getElementById('mode-roastery-btn').addEventListener('click', () => {
+          state.mapMode = 'roastery';
+          syncMapModeButtons();
+          renderMapData();
+        });
+        document.getElementById('mode-growing-btn').addEventListener('click', () => {
+          state.mapMode = 'growing';
+          syncMapModeButtons();
+          renderMapData();
+        });
+        document.querySelectorAll('.scope-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.scope = btn.dataset.scope;
+            syncScopeButtons();
+            renderMapData();
+          });
+        });
+        document.getElementById('map-method-filter').addEventListener('change', (e) => {
+          state.methodFilter = e.target.value;
+          renderMapData();
+        });
+        document.getElementById('map-retry-btn').addEventListener('click', initWorldMap);
+
+        // Zoom Controls
+        document.getElementById('zoom-in-btn').addEventListener('click', () => {
+          if (svg && zoomBehavior) svg.transition().duration(250).call(zoomBehavior.scaleBy, 1.45);
+        });
+        document.getElementById('zoom-out-btn').addEventListener('click', () => {
+          if (svg && zoomBehavior) svg.transition().duration(250).call(zoomBehavior.scaleBy, 0.7);
+        });
+        document.getElementById('zoom-reset-btn').addEventListener('click', () => {
+          if (svg && zoomBehavior) svg.transition().duration(300).call(zoomBehavior.transform, d3.zoomIdentity);
+        });
+
+        // Clear viewing user atlas
+        document.getElementById('clear-user-atlas-btn').addEventListener('click', () => {
+          state.viewingUserUid = null;
+          document.getElementById('user-atlas-banner').classList.add('hidden');
+          renderAllViews();
+        });
+
+        // Drawer controls
+        document.getElementById('close-drawer-btn').addEventListener('click', closeCountryDrawer);
+        document.getElementById('country-drawer-backdrop').addEventListener('click', closeCountryDrawer);
+        document.getElementById('drawer-add-coffee-btn').addEventListener('click', () => {
+          const ctry = state.selectedCountry;
+          closeCountryDrawer();
+          openCoffeeFormModal(null, null, ctry);
+        });
+
+        // Detail modal close
+        document.getElementById('close-detail-btn').addEventListener('click', closeDetailModal);
+        document.getElementById('detail-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'detail-modal') closeDetailModal();
+        });
+
+        // Log Coffee buttons & form
+        document.getElementById('desktop-log-btn').addEventListener('click', () => openCoffeeFormModal());
+        document.getElementById('mobile-log-btn').addEventListener('click', () => openCoffeeFormModal());
+        document.getElementById('close-form-btn').addEventListener('click', closeCoffeeFormModal);
+        document.getElementById('cancel-form-btn').addEventListener('click', closeCoffeeFormModal);
+        document.getElementById('coffee-form-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'coffee-form-modal') closeCoffeeFormModal();
+        });
+
+        document.getElementById('f-rating').addEventListener('input', (e) => {
+          document.getElementById('f-rating-label').textContent = Number(e.target.value).toFixed(1);
+        });
+        document.getElementById('f-dose').addEventListener('input', updateFormRatioPreview);
+        document.getElementById('f-water').addEventListener('input', updateFormRatioPreview);
+
+        document.getElementById('f-add-category-btn').addEventListener('click', () => {
+          const inp = document.getElementById('f-custom-category');
+          const val = inp.value.trim();
+          if (!val) return;
+          selectedFormCategories.add(val);
+          inp.value = '';
+          renderFormCategories();
+        });
+
+        document.getElementById('coffee-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const me = getCurrentUser();
+          const editId = document.getElementById('f-id').value;
+          const entry = {
+            id: editId || `c-${Date.now()}`,
+            authorUid: me.uid,
+            name: document.getElementById('f-name').value.trim(),
+            roasteryName: document.getElementById('f-roastery-name').value.trim(),
+            roasteryCity: document.getElementById('f-roastery-city').value.trim(),
+            roasteryCountry: document.getElementById('f-roastery-country').value.trim(),
+            roasteryWebsite: document.getElementById('f-roastery-website').value.trim(),
+            originCountry: document.getElementById('f-origin-country').value.trim(),
+            elevation: document.getElementById('f-elevation').value.trim(),
+            process: document.getElementById('f-process').value.trim(),
+            rating: parseFloat(document.getElementById('f-rating').value) || 4.5,
+            categories: Array.from(selectedFormCategories),
+            notes: document.getElementById('f-notes').value.split(',').map(s => s.trim()).filter(Boolean),
+            brewMethod: document.getElementById('f-brew-method').value,
+            doseGrams: parseFloat(document.getElementById('f-dose').value) || 15,
+            waterMl: parseFloat(document.getElementById('f-water').value) || 250,
+            waterTempC: parseFloat(document.getElementById('f-temp').value) || 94,
+            brewTime: document.getElementById('f-time').value.trim() || '2:45',
+            grindCoarseness: document.getElementById('f-grind').value,
+            brewSteps: document.getElementById('f-steps').value.trim(),
+            likes: [],
+            comments: []
+          };
+
+          if (editId) {
+            const idx = state.coffees.findIndex(c => c.id === editId);
+            if (idx >= 0) {
+              entry.likes = state.coffees[idx].likes || [];
+              entry.comments = state.coffees[idx].comments || [];
+              state.coffees[idx] = entry;
+            }
+            showToast('Coffee updated!');
+          } else {
+            state.coffees.unshift(entry);
+            showToast('Coffee logged to your atlas!');
+          }
+
+          saveState();
+          closeCoffeeFormModal();
+          renderAllViews();
+        });
+
+        // Feed & Guides Filters
+        document.getElementById('feed-search').addEventListener('input', (e) => {
+          state.feedSearch = e.target.value;
+          renderFeedView();
+        });
+        document.getElementById('guides-saved-toggle').addEventListener('click', (e) => {
+          state.guidesSavedOnly = !state.guidesSavedOnly;
+          e.target.className = state.guidesSavedOnly
+            ? 'px-3.5 py-2 rounded-xl bg-moss-600 text-linen border border-moss-600 text-xs font-semibold transition'
+            : 'px-3.5 py-2 rounded-xl bg-linen border border-clay text-xs font-semibold text-espresso hover:bg-kraft transition';
+          renderGuidesView();
+        });
+        document.getElementById('guides-method-filter').addEventListener('change', (e) => {
+          state.guidesMethodFilter = e.target.value;
+          renderGuidesView();
+        });
+
+        // Edit Profile Modal
+        const closeProf = () => document.getElementById('profile-modal').classList.add('hidden');
+        document.getElementById('edit-profile-btn').addEventListener('click', () => {
+          const me = getCurrentUser();
+          document.getElementById('p-name').value = me.name;
+          document.getElementById('p-handle').value = me.handle;
+          document.getElementById('p-bio').value = me.bio;
+          document.getElementById('profile-modal').classList.remove('hidden');
+        });
+        document.getElementById('close-profile-modal-btn').addEventListener('click', closeProf);
+        document.getElementById('cancel-profile-btn').addEventListener('click', closeProf);
+        document.getElementById('profile-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const me = getCurrentUser();
+          me.name = document.getElementById('p-name').value.trim();
+          me.handle = document.getElementById('p-handle').value.trim();
+          me.bio = document.getElementById('p-bio').value.trim();
+          saveState();
+          closeProf();
+          renderAllViews();
+          showToast('Profile saved');
+        });
+
+        // Export / Import JSON
+        document.getElementById('export-json-btn').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify({ app: 'Brewed at Home', coffees: state.coffees, users: state.users }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'brewed-at-home-backup.json';
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('Backup exported as JSON');
+        });
+
+        document.getElementById('import-json-input').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(reader.result);
+              if (Array.isArray(data.coffees)) {
+                state.coffees = data.coffees;
+                saveState();
+                renderAllViews();
+                showToast(`Imported ${data.coffees.length} coffees`);
+              }
+            } catch (err) {
+              showToast('Invalid JSON file');
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        // Install Modal
+        const closeInstall = () => document.getElementById('install-modal').classList.add('hidden');
+        document.getElementById('open-install-btn').addEventListener('click', () => {
+          document.getElementById('install-modal').classList.remove('hidden');
+        });
+        document.getElementById('close-install-btn').addEventListener('click', closeInstall);
+        document.getElementById('install-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'install-modal') closeInstall();
+        });
+        document.getElementById('native-install-btn').addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          document.getElementById('native-install-btn').classList.add('hidden');
+          closeInstall();
+        });
+
+        // Escape key dismisses active overlays
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          closeCoffeeFormModal();
+          closeDetailModal();
+          closeCountryDrawer();
+          closeProf();
+          closeInstall();
+        });
+      }
+
+      function setupPwaManifest() {
+        const manifest = {
+          name: 'Brewed at Home',
+          short_name: 'Brewed at Home',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#F3EDE2',
+          theme_color: '#F3EDE2',
+          icons: [{
+            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%239C4A2D'/%3E%3Ccircle cx='90' cy='90' r='52' fill='none' stroke='%23FAF6EE' stroke-width='9'/%3E%3Cpath d='M90 38c-16 18-16 36 0 52s16 34 0 52' fill='none' stroke='%23FAF6EE' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E",
+            sizes: '180x180',
+            type: 'image/svg+xml'
+          }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          document.getElementById('native-install-btn').classList.remove('hidden');
+        });
+      }
+
+      // ---------- 15. BOOTSTRAP ----------
+      window.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        setupPwaManifest();
+        setupStaticOptions();
+        bindEvents();
+        syncMapModeButtons();
+        syncScopeButtons();
+        renderCategoryPills();
+        switchView('map');
+        initWorldMap();
+      });
+    })();
+  </script>
+</body>
+</html>
