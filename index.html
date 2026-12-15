@@ -200,10 +200,16 @@
 
       <!-- Right Actions -->
       <div class="flex items-center gap-2">
+        <button type="button" id="header-scan-btn" title="Scan Brew Board"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-terracotta-100/80 border border-terracotta-200 hover:bg-terracotta-100 text-xs font-semibold text-terracotta-800 transition">
+          <svg class="w-4 h-4 text-terracotta-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span class="hidden sm:inline">Scan Board</span>
+        </button>
+
         <button type="button" id="open-install-btn" title="Install on Phone"
           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-parchment border border-clay hover:bg-kraft text-xs font-semibold text-espresso transition">
           <svg class="w-4 h-4 text-terracotta-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-          <span>Get App</span>
+          <span class="hidden sm:inline">Get App</span>
         </button>
 
         <button type="button" id="desktop-log-btn"
@@ -493,36 +499,83 @@
       <form id="coffee-form" class="p-5 overflow-y-auto flex-1 space-y-5">
         <input type="hidden" id="f-id" />
 
+        <!-- Scan Brew Board Quick Action Banner -->
+        <div class="p-3.5 rounded-2xl bg-terracotta-100/60 border border-terracotta-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-terracotta-600 text-linen flex items-center justify-center shrink-0 shadow-xs">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <div>
+              <p class="font-serif text-sm font-bold text-espresso leading-tight">Scan Brew Board or Coffee Bag</p>
+              <p class="text-[11px] text-bark mt-0.5">Snap a photo of your chalkboard to auto-fill origin, recipe &amp; notes</p>
+            </div>
+          </div>
+          <button type="button" id="form-open-scan-btn"
+            class="shrink-0 px-3.5 py-2 rounded-xl bg-espresso hover:bg-bark text-linen text-xs font-semibold transition">
+            Scan Board
+          </button>
+        </div>
+
+        <!-- Pending Multi-Column Queue Notice -->
+        <div id="form-queue-banner" class="hidden px-3.5 py-2.5 rounded-xl bg-moss-100/80 border border-moss-200 flex items-center justify-between gap-2 text-xs text-moss-800">
+          <span id="form-queue-text" class="font-medium"></span>
+          <button type="button" id="form-queue-clear" class="underline font-semibold">Clear</button>
+        </div>
+
+        <!-- Attached Board Photo Preview -->
+        <div id="f-photo-preview-wrap" class="hidden p-3 rounded-2xl bg-parchment/70 border border-clay flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img id="f-photo-preview" src="" alt="Board photo thumbnail" class="w-14 h-14 rounded-xl object-cover border border-clay shrink-0" />
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-espresso">Board Photo Attached</p>
+              <p class="text-[11px] text-bark">Will appear on your Coffee Field Card</p>
+            </div>
+          </div>
+          <button type="button" id="f-photo-remove-btn" class="px-2.5 py-1.5 rounded-lg bg-linen border border-clay text-xs font-semibold text-crimson hover:bg-terracotta-100">Remove</button>
+        </div>
+
         <!-- Coffee & Origin -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold text-espresso mb-1">Coffee Name *</label>
-            <input type="text" id="f-name" required placeholder="e.g. Worka Sakaro Washed"
+            <label class="flex items-center justify-between text-xs font-semibold text-espresso mb-1">
+              <span>Coffee Name *</span>
+              <span data-scanned-badge="f-name" class="hidden px-1.5 py-0.5 rounded bg-moss-100 text-moss-800 text-[10px] font-semibold">Scanned</span>
+            </label>
+            <input type="text" id="f-name" required placeholder="e.g. Lemon Spritz"
               class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-400" />
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-espresso mb-1">Roastery Country *</label>
+            <label class="flex items-center justify-between text-xs font-semibold text-espresso mb-1">
+              <span>Roastery Country *</span>
+              <span data-scanned-badge="f-roastery-country" class="hidden px-1.5 py-0.5 rounded bg-moss-100 text-moss-800 text-[10px] font-semibold">Scanned</span>
+            </label>
             <input type="text" id="f-roastery-country" list="countries-datalist" required placeholder="Start typing country..."
               class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-400" />
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-espresso mb-1">Growing Country (Origin) *</label>
+            <label class="flex items-center justify-between text-xs font-semibold text-espresso mb-1">
+              <span>Growing Country (Origin) *</span>
+              <span data-scanned-badge="f-origin-country" class="hidden px-1.5 py-0.5 rounded bg-moss-100 text-moss-800 text-[10px] font-semibold">Scanned</span>
+            </label>
             <input type="text" id="f-origin-country" list="countries-datalist" required placeholder="Start typing country..."
               class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm focus:outline-none focus:ring-2 focus:ring-moss-400" />
           </div>
           <datalist id="countries-datalist"></datalist>
 
           <div>
-            <label class="block text-xs font-semibold text-espresso mb-1">Roastery Name *</label>
-            <input type="text" id="f-roastery-name" required placeholder="e.g. Morgon Coffee Roasters"
+            <label class="flex items-center justify-between text-xs font-semibold text-espresso mb-1">
+              <span>Roastery Name *</span>
+              <span data-scanned-badge="f-roastery-name" class="hidden px-1.5 py-0.5 rounded bg-moss-100 text-moss-800 text-[10px] font-semibold">Scanned</span>
+            </label>
+            <input type="text" id="f-roastery-name" required placeholder="e.g. DAK Coffee Roasters"
               class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
           </div>
 
           <div>
             <label class="block text-xs font-semibold text-espresso mb-1">Roastery City</label>
-            <input type="text" id="f-roastery-city" placeholder="e.g. Gothenburg"
+            <input type="text" id="f-roastery-city" placeholder="e.g. Amsterdam"
               class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
           </div>
 
@@ -539,7 +592,10 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-espresso mb-1">Origin Region &amp; Elevation (m)</label>
+            <label class="flex items-center justify-between text-xs font-semibold text-espresso mb-1">
+              <span>Origin Region &amp; Elevation (m)</span>
+              <span data-scanned-badge="f-elevation" class="hidden px-1.5 py-0.5 rounded bg-moss-100 text-moss-800 text-[10px] font-semibold">Scanned</span>
+            </label>
             <input type="text" id="f-elevation" placeholder="e.g. Gedeb · 2,100m"
               class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm" />
           </div>
@@ -565,21 +621,24 @@
         <!-- Tasting Notes -->
         <div>
           <label class="block text-xs font-semibold text-espresso mb-1">Tasting Notes (comma-separated)</label>
-          <input type="text" id="f-notes" placeholder="e.g. Bergamot, White Peach, Jasmine"
+          <input type="text" id="f-notes" placeholder="e.g. Lemonade, Bergamot, White Peach"
             class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm mb-2" />
           <div id="f-quick-notes" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <!-- Metric Brew Guide -->
-        <div class="p-4 rounded-2xl bg-parchment/70 border border-clay space-y-3">
-          <div class="flex items-center justify-between">
+        <div class="bg-parchment/70 rounded-2xl border border-clay p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
             <h3 class="font-serif text-base font-bold text-espresso">Metric Brew Guide</h3>
-            <span id="f-ratio-preview" class="font-mono text-xs font-semibold text-terracotta-600 bg-linen px-2.5 py-1 rounded-lg border border-clay">Ratio 1:16.7</span>
+            <span id="f-ratio-preview" class="px-2.5 py-0.5 rounded-full bg-linen border border-clay font-mono text-xs font-semibold text-bark">Ratio 1:16.7</span>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block text-[11px] font-semibold text-bark mb-1">Brew Method</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="col-span-2 sm:col-span-2">
+              <label class="flex items-center justify-between text-[11px] font-semibold text-bark mb-1">
+                <span>Brew Method</span>
+                <span data-scanned-badge="f-brew-method" class="hidden px-1.5 py-0.5 rounded bg-moss-100 text-moss-800 text-[10px] font-semibold">Scanned</span>
+              </label>
               <select id="f-brew-method" class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm"></select>
             </div>
             <div>
@@ -593,17 +652,27 @@
                 class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
             </div>
             <div>
+              <label class="block text-[11px] font-semibold text-bark mb-1">Pours</label>
+              <input type="number" id="f-pours" min="1" max="10" step="1" placeholder="e.g. 2"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-bark mb-1">Bloom (sec)</label>
+              <input type="number" id="f-bloom" min="0" max="180" step="5" placeholder="e.g. 30"
+                class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
+            </div>
+            <div>
               <label class="block text-[11px] font-semibold text-bark mb-1">Water Temp (°C)</label>
-              <input type="number" id="f-temp" min="70" max="100" value="94"
+              <input type="number" id="f-temp" min="70" max="100" value="93"
                 class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-bark mb-1">Approx. Brew Time</label>
-              <input type="text" id="f-time" value="2:45" placeholder="e.g. 2:45 – 3:05"
+              <label class="block text-[11px] font-semibold text-bark mb-1">Total Brew Time</label>
+              <input type="text" id="f-time" value="2:45" placeholder="e.g. 2:55"
                 class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm font-mono" />
             </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-bark mb-1">Grind Coarseness</label>
+            <div class="col-span-2 sm:col-span-4">
+              <label class="block text-[11px] font-semibold text-bark mb-1">Grind Coarseness (Universal)</label>
               <select id="f-grind" class="w-full px-3 py-2 rounded-xl bg-white border border-clay text-sm">
                 <option value="Extra Fine">Extra Fine · powdered sugar</option>
                 <option value="Fine">Fine · table salt</option>
@@ -617,22 +686,93 @@
 
           <div>
             <label class="block text-[11px] font-semibold text-bark mb-1">Brew Steps &amp; Pour Notes</label>
-            <textarea id="f-steps" rows="2" placeholder="e.g. 45ml bloom for 40s, two steady pours to 250ml..."
+            <textarea id="f-steps" rows="2" placeholder="e.g. 45ml bloom for 30s, 2 steady pours to 240ml..."
               class="w-full px-3.5 py-2 rounded-xl bg-white border border-clay text-sm"></textarea>
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-2 pt-2">
-          <button type="button" id="form-remove-btn" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-terracotta-100/70 border border-crimson/30 text-crimson text-xs font-semibold hover:bg-terracotta-100 transition">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-            <span>Remove Coffee</span>
+        <!-- Form Actions -->
+        <div class="pt-3 border-t border-clay flex items-center justify-between gap-2">
+          <button type="button" id="form-remove-btn" class="hidden px-3.5 py-2.5 rounded-xl bg-terracotta-100 text-crimson text-xs font-semibold hover:opacity-90 transition">
+            Remove Coffee
           </button>
           <div class="flex items-center gap-2 ml-auto">
-            <button type="button" id="cancel-form-btn" class="px-4 py-2.5 rounded-xl bg-parchment border border-clay text-sm font-semibold text-bark hover:bg-kraft">Cancel</button>
-            <button type="submit" class="px-6 py-2.5 rounded-xl bg-espresso hover:bg-bark text-linen text-sm font-semibold shadow-sm transition">Save Coffee</button>
+            <button type="button" id="cancel-form-btn" class="px-4 py-2.5 rounded-xl bg-parchment border border-clay text-xs font-semibold text-bark hover:bg-kraft transition">
+              Cancel
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-espresso hover:bg-bark text-linen text-xs font-semibold shadow-sm transition">
+              Save Coffee
+            </button>
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== SCAN BREW BOARD MODAL (z-70) ==================== -->
+  <div id="scan-modal" class="hidden fixed inset-0 z-form-modal bg-espresso/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-linen w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl border border-clay shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-slide-up">
+      <div class="px-5 py-4 bg-parchment border-b border-clay flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="font-serif text-xl font-bold text-espresso">Scan Brew Board</h2>
+          <p class="text-xs text-bark">Snap your chalkboard or coffee bag — multi-column boards supported</p>
+        </div>
+        <button type="button" id="close-scan-btn" aria-label="Close"
+          class="w-9 h-9 rounded-full bg-linen hover:bg-kraft border border-clay flex items-center justify-center text-espresso text-lg">&times;</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <!-- Hidden File Inputs -->
+        <input type="file" id="scan-camera-input" accept="image/*" capture="environment" class="hidden" />
+        <input type="file" id="scan-upload-input" accept="image/*" class="hidden" />
+
+        <!-- Capture Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" id="scan-take-photo-btn"
+            class="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-espresso hover:bg-bark text-linen text-sm font-semibold shadow-sm transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>Take Photo</span>
+          </button>
+          <button type="button" id="scan-upload-photo-btn"
+            class="flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-parchment hover:bg-kraft border border-clay text-espresso text-sm font-semibold transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Upload Photo</span>
+          </button>
+        </div>
+
+        <button type="button" id="scan-example-btn"
+          class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-parchment border border-dashed border-clay text-xs font-semibold text-bark hover:text-espresso transition">
+          Try Example Chalkboard (DAK · Lemon Spritz · Origami 15/240)
+        </button>
+
+        <!-- Photo Preview & Scanning State -->
+        <div id="scan-preview-box" class="hidden rounded-2xl border border-clay bg-white overflow-hidden relative">
+          <img id="scan-preview-img" src="" alt="Brew board preview" class="w-full max-h-56 object-contain bg-espresso/95" />
+          <div id="scan-loading-overlay" class="hidden absolute inset-0 bg-espresso/75 backdrop-blur-[2px] flex flex-col items-center justify-center text-linen p-4 text-center">
+            <div class="w-9 h-9 rounded-full border-3 border-parchment/30 border-t-ochre animate-spin mb-2.5"></div>
+            <p class="font-serif text-base font-semibold">Reading your brew board...</p>
+            <p class="text-[11px] text-parchment/80 mt-0.5">Extracting roastery, origin, pours, bloom &amp; notes</p>
+          </div>
+        </div>
+
+        <!-- Error Message -->
+        <div id="scan-error-box" class="hidden p-3.5 rounded-2xl bg-terracotta-100/80 border border-crimson/30 text-xs text-crimson space-y-1">
+          <p class="font-semibold">Couldn't read that photo cleanly</p>
+          <p id="scan-error-msg" class="text-espresso/80"></p>
+        </div>
+
+        <!-- Detected Entries Review -->
+        <div id="scan-results-wrap" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="scan-results-title" class="font-serif text-base font-bold text-espresso">Detected Brews</h3>
+            <label class="inline-flex items-center gap-1.5 text-xs text-bark cursor-pointer select-none">
+              <input type="checkbox" id="scan-attach-photo-chk" checked class="accent-terracotta-600 rounded" />
+              <span>Attach board photo</span>
+            </label>
+          </div>
+          <div id="scan-results-list" class="space-y-2.5"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -757,12 +897,12 @@
       ];
 
       const BREW_METHODS = [
-        'V60 Pour-over', 'AeroPress', 'Espresso', 'Kalita Wave', 'Chemex',
-        'Origami', 'French Press', 'Hario Switch', 'Moka Pot', 'Cold Brew'
+        'V60', 'Origami', 'Kalita Wave', 'Hario Switch', 'Chemex',
+        'AeroPress', 'Espresso', 'French Press', 'Moka Pot', 'Cold Brew', 'Other'
       ];
 
-      const DEFAULT_CATEGORIES = ['Juicy', 'Funky', 'Floral', 'Sweet', 'Boozy', 'Tea-like', 'Chocolatey', 'Nutty'];
-      const QUICK_NOTES = ['Bergamot', 'White Peach', 'Jasmine', 'Blackcurrant', 'Blood Orange', 'Honey', 'Dark Chocolate', 'Hazelnut', 'Mango', 'Hibiscus'];
+      const DEFAULT_CATEGORIES = ['Juicy', 'Funky', 'Floral', 'Sweet', 'Bright', 'Tea-like', 'Chocolatey', 'Nutty', 'Syrupy'];
+      const QUICK_NOTES = ['Bergamot', 'White Peach', 'Jasmine', 'Lemonade', 'Acidic', 'Blackcurrant', 'Blood Orange', 'Honey', 'Dark Chocolate', 'Hazelnut'];
 
       // ---------- 3. SEED DATA (5 PROFILES, 9 DETAILED COFFEES) ----------
       const SEED_USERS = [
@@ -818,9 +958,11 @@
           rating: 5.0,
           categories: ['Floral', 'Juicy', 'Tea-like'],
           notes: ['Bergamot', 'White Peach', 'Jasmine'],
-          brewMethod: 'V60 Pour-over',
+          brewMethod: 'V60',
           doseGrams: 15,
           waterMl: 250,
+          pours: 2,
+          bloomSec: 40,
           waterTempC: 94,
           brewTime: '2:45',
           grindCoarseness: 'Medium-Fine',
@@ -847,11 +989,91 @@
           brewMethod: 'AeroPress',
           doseGrams: 14,
           waterMl: 200,
+          pours: 1,
+          bloomSec: 20,
           waterTempC: 96,
           brewTime: '1:45',
           grindCoarseness: 'Fine',
           brewSteps: 'Standard method. 200ml water, stir 3 times, steep 1:00, gentle press for 45 seconds.',
           likes: ['user-me'],
+          comments: []
+        },
+        {
+          id: 'c-3',
+          authorUid: 'user-kenji',
+          name: 'Huila Pink Bourbon Thermal Shock',
+          roasteryName: 'Glitch Coffee & Roasters',
+          roasteryCity: 'Tokyo',
+          roasteryCountry: 'Japan',
+          roasteryWebsite: 'https://glitchcoffee.com',
+          originCountry: 'Colombia',
+          elevation: 'Huila · 1,920m',
+          process: 'Thermal Shock · Pink Bourbon',
+          rating: 5.0,
+          categories: ['Funky', 'Juicy', 'Floral'],
+          notes: ['Lychee', 'Strawberry', 'Rosewater'],
+          brewMethod: 'Origami',
+          doseGrams: 15,
+          waterMl: 240,
+          pours: 3,
+          bloomSec: 35,
+          waterTempC: 90,
+          brewTime: '2:30',
+          grindCoarseness: 'Medium',
+          brewSteps: 'Lower temperature (90°C) keeps the aromatics clean. 50ml bloom 35s, 3 pulse pours.',
+          likes: ['user-me', 'user-sofia'],
+          comments: []
+        },
+        {
+          id: 'c-4',
+          authorUid: 'user-sofia',
+          name: 'El Paraiso Gesha',
+          roasteryName: 'La Cabra',
+          roasteryCity: 'Aarhus',
+          roasteryCountry: 'Denmark',
+          roasteryWebsite: 'https://lacabra.dk',
+          originCountry: 'Panama',
+          elevation: 'Boquete · 1,750m',
+          process: 'Washed · Gesha',
+          rating: 5.0,
+          categories: ['Floral', 'Tea-like', 'Sweet'],
+          notes: ['Orange Blossom', 'Honey', 'Mandarin'],
+          brewMethod: 'V60',
+          doseGrams: 15,
+          waterMl: 255,
+          pours: 2,
+          bloomSec: 40,
+          waterTempC: 95,
+          brewTime: '2:55',
+          grindCoarseness: 'Medium-Fine',
+          brewSteps: 'High water temp unlocks the delicate florals. 45ml bloom, two slow center pours.',
+          likes: ['user-linnea'],
+          comments: []
+        },
+        {
+          id: 'c-5',
+          authorUid: 'user-mateo',
+          name: 'Lemon Spritz',
+          roasteryName: 'DAK Coffee Roasters',
+          roasteryCity: 'Amsterdam',
+          roasteryCountry: 'Netherlands',
+          roasteryWebsite: 'https://dakcoffeeroasters.com',
+          originCountry: 'Ethiopia',
+          elevation: 'Gedeb · 2,100m',
+          process: 'Washed · Heirloom',
+          rating: 4.5,
+          categories: ['Bright', 'Floral', 'Sweet'],
+          notes: ['Acidic', 'Lemonade', 'Sweet', 'Floral'],
+          brewMethod: 'Origami',
+          doseGrams: 15,
+          waterMl: 240,
+          pours: 2,
+          bloomSec: 30,
+          waterTempC: 93,
+          brewTime: '2:55',
+          grindCoarseness: 'Medium-Fine',
+          brewSteps: '30s bloom followed by 2 steady concentric pours to 240ml. Sparkling lemonade acidity.',
+          likes: ['user-kenji', 'user-me'],
           comments: []
         },
         {
@@ -914,11 +1136,13 @@
           elevation: 'Tarrazú · 1,800m',
           process: 'Anaerobic Natural · Caturra',
           rating: 4.5,
-          categories: ['Funky', 'Boozy', 'Sweet'],
+          categories: ['Funky', 'Sweet'],
           notes: ['Mango', 'Rum Raisin', 'Cacao Nib'],
           brewMethod: 'Hario Switch',
           doseGrams: 16,
           waterMl: 250,
+          pours: 2,
+          bloomSec: 40,
           waterTempC: 91,
           brewTime: '2:40',
           grindCoarseness: 'Medium',
@@ -943,6 +1167,8 @@
           brewMethod: 'Kalita Wave',
           doseGrams: 18,
           waterMl: 300,
+          pours: 4,
+          bloomSec: 35,
           waterTempC: 93,
           brewTime: '3:00',
           grindCoarseness: 'Medium',
@@ -991,6 +1217,8 @@
           brewMethod: 'Chemex',
           doseGrams: 24,
           waterMl: 400,
+          pours: 3,
+          bloomSec: 45,
           waterTempC: 94,
           brewTime: '3:45',
           grindCoarseness: 'Medium-Coarse',
@@ -1012,14 +1240,42 @@
           rating: 5.0,
           categories: ['Juicy', 'Funky', 'Sweet'],
           notes: ['Blueberry Jam', 'Jasmine', 'Cacao'],
-          brewMethod: 'V60 Pour-over',
+          brewMethod: 'V60',
           doseGrams: 15,
           waterMl: 250,
+          pours: 3,
+          bloomSec: 40,
           waterTempC: 92,
           brewTime: '2:50',
           grindCoarseness: 'Medium-Fine',
           brewSteps: '45ml bloom for 40s, 3 gentle pours to 250ml to avoid over-extracting natural fines.',
           likes: ['user-me', 'user-sofia'],
+          comments: []
+        },
+        {
+          id: 'c-10',
+          authorUid: 'user-me',
+          name: 'Lemon Spritz',
+          roasteryName: 'DAK Coffee Roasters',
+          roasteryCity: 'Amsterdam',
+          roasteryCountry: 'Netherlands',
+          roasteryWebsite: 'https://dakcoffeeroasters.com',
+          originCountry: 'Ethiopia',
+          elevation: 'Gedeb · 2,100m',
+          process: 'Washed · Heirloom',
+          rating: 4.5,
+          categories: ['Bright', 'Floral', 'Sweet'],
+          notes: ['Acidic', 'Lemonade', 'Sweet', 'Floral'],
+          brewMethod: 'Origami',
+          doseGrams: 15,
+          waterMl: 240,
+          pours: 2,
+          bloomSec: 30,
+          waterTempC: 93,
+          brewTime: '2:55',
+          grindCoarseness: 'Medium-Fine',
+          brewSteps: '30s bloom followed by 2 steady concentric pours to 240ml. Sparkling lemonade acidity.',
+          likes: ['user-kenji'],
           comments: []
         }
       ];
@@ -1051,8 +1307,14 @@
       let deferredInstallPrompt = null;
       let lastDeleted = null;
       let pendingConfirmAction = null;
+      let scanState = {
+        thumbDataUrl: null,
+        entries: [],
+        remainingQueue: []
+      };
+      let currentFormPhotoDataUrl = null;
 
-      // ---------- 5. SAFE STORAGE HELPERS ----------
+      // ---------- 5. PERSISTENCE ----------
       function loadState() {
         try {
           const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -1542,8 +1804,8 @@
                   <span class="font-semibold">${esc(c.brewMethod)}</span>
                   <span class="text-clay">·</span>
                   <span>${c.doseGrams}g:${c.waterMl}ml${ratio ? ` (${ratio})` : ''}</span>
-                  <span class="text-clay">·</span>
-                  <span>${c.waterTempC}°C</span>
+                  ${c.pours ? `<span class="text-clay">·</span><span>${c.pours} ${c.pours == 1 ? 'pour' : 'pours'}</span>` : ''}
+                  ${c.bloomSec ? `<span class="text-clay">·</span><span>${c.bloomSec}s bloom</span>` : ''}
                   <span class="text-clay">·</span>
                   <span>${esc(c.brewTime)}</span>
                 </div>
@@ -1670,27 +1932,18 @@
 
           <!-- Metric Brew Guide & Live Timer -->
           <div class="bg-parchment/80 rounded-2xl border border-clay p-4 space-y-3.5">
-            <div class="flex items-center justify-between">
-              <h3 class="font-serif text-lg font-bold text-espresso">${esc(c.brewMethod)} Recipe</h3>
-              <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-linen border border-clay text-terracotta-600">Ratio ${ratio || '1:16'}</span>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-mono text-xs">
               <div class="bg-linen rounded-xl border border-clay p-2.5">
-                <span class="text-[10px] uppercase text-bark block">Dose</span>
-                <strong class="text-sm text-espresso">${c.doseGrams} g</strong>
+                <span class="text-[10px] uppercase text-bark block">Dose / Water</span>
+                <strong class="text-sm text-espresso">${c.doseGrams}g / ${c.waterMl}ml</strong>
               </div>
               <div class="bg-linen rounded-xl border border-clay p-2.5">
-                <span class="text-[10px] uppercase text-bark block">Water</span>
-                <strong class="text-sm text-espresso">${c.waterMl} ml</strong>
+                <span class="text-[10px] uppercase text-bark block">Pours &amp; Bloom</span>
+                <strong class="text-sm text-espresso">${c.pours ? `${c.pours} ${c.pours == 1 ? 'pour' : 'pours'}` : '—'}${c.bloomSec ? ` · ${c.bloomSec}s` : ''}</strong>
               </div>
-              <div class="bg-linen rounded-xl border border-clay p-2.5">
-                <span class="text-[10px] uppercase text-bark block">Temp</span>
-                <strong class="text-sm text-espresso">${c.waterTempC} °C</strong>
-              </div>
-              <div class="bg-linen rounded-xl border border-clay p-2.5">
-                <span class="text-[10px] uppercase text-bark block">Approx. Time</span>
-                <strong class="text-sm text-espresso">${esc(c.brewTime)}</strong>
+              <div class="bg-linen rounded-xl border border-clay p-2.5 col-span-2 sm:col-span-1">
+                <span class="text-[10px] uppercase text-bark block">Temp &amp; Time</span>
+                <strong class="text-sm text-espresso">${c.waterTempC}°C · ${esc(c.brewTime)}</strong>
               </div>
             </div>
 
@@ -1701,11 +1954,20 @@
 
             ${c.brewSteps ? `<p class="text-sm text-espresso leading-relaxed bg-white p-3.5 rounded-xl border border-clay/80">${esc(c.brewSteps)}</p>` : ''}
 
+            ${c.boardPhoto ? `
+              <div class="bg-white rounded-2xl border border-clay p-2.5 space-y-1.5">
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-bark px-1">Brew Board Snapshot</span>
+                <img src="${esc(c.boardPhoto)}" alt="Attached brew board photo" class="w-full max-h-52 object-contain rounded-xl bg-espresso/95" />
+              </div>
+            ` : ''}
+
             <!-- Live Brew Timer -->
             <div class="bg-espresso text-linen rounded-2xl p-3.5 space-y-2.5">
               <div class="flex items-center justify-between gap-3">
                 <div>
-                  <span class="text-[10px] uppercase tracking-wider text-parchment/70 block">Live Brew Timer</span>
+                  <span id="timer-phase-label" class="text-[10px] uppercase tracking-wider text-ochre font-semibold block">
+                    ${c.bloomSec ? `Ready · Bloom ${c.bloomSec}s` : 'Live Brew Timer'}${c.pours ? ` · ${c.pours} ${c.pours == 1 ? 'pour' : 'pours'}` : ''}
+                  </span>
                   <span id="timer-display" class="font-mono text-2xl font-bold">0:00</span>
                   <span class="font-mono text-xs text-parchment/70 ml-1">/ ${formatSeconds(targetSec)}</span>
                 </div>
@@ -1735,40 +1997,58 @@
               Copy Guide
             </button>
             ${isMine ? `
-              <button type="button" id="detail-edit-btn" class="px-3 py-2 rounded-xl bg-white border border-clay text-xs font-semibold text-bark hover:text-espresso">Edit</button>
+              <button type="button" id="detail-edit-btn" class="px-3.5 py-2 rounded-xl bg-parchment border border-clay text-xs font-semibold text-espresso hover:bg-kraft transition">
+                Edit
+              </button>
             ` : ''}
-            <button type="button" id="detail-delete-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-crimson/35 text-xs font-semibold text-crimson hover:bg-terracotta-100 transition">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-              <span>${isMine ? 'Remove Coffee' : 'Remove Entry'}</span>
+            <button type="button" id="detail-delete-btn" class="px-3.5 py-2 rounded-xl bg-terracotta-100/80 border border-crimson/20 text-xs font-semibold text-crimson hover:bg-terracotta-100 transition ml-auto">
+              Remove
             </button>
           </div>
 
           <!-- Community Comments -->
           <div class="space-y-3 pt-2 border-t border-clay">
-            <h4 class="font-serif text-base font-bold text-espresso">Community Notes (${(c.comments || []).length})</h4>
+            <h3 class="font-serif text-base font-bold text-espresso">Tasting Notes &amp; Comments (${(c.comments || []).length})</h3>
             <div class="space-y-2">
-              ${(c.comments || []).length ? c.comments.map(cm => `
-                <div class="bg-white rounded-xl border border-clay p-3 text-xs">
-                  <strong class="text-espresso">${esc(cm.author)}</strong>
-                  <p class="text-bark mt-0.5">${esc(cm.text)}</p>
-                </div>
-              `).join('') : '<p class="text-xs text-bark italic">No notes yet. Share how this brewed for you!</p>'}
+              ${(c.comments || []).length
+                ? c.comments.map(cm => `
+                    <div class="bg-white rounded-xl border border-clay p-3 text-xs">
+                      <strong class="text-espresso">${esc(cm.author)}</strong>
+                      <p class="text-espresso/85 mt-0.5 leading-relaxed">${esc(cm.text)}</p>
+                    </div>
+                  `).join('')
+                : '<p class="text-xs text-bark italic">No comments yet. Share how this brew turned out!</p>'}
             </div>
             <form id="detail-comment-form" class="flex gap-2">
-              <input type="text" id="detail-comment-input" required placeholder="Add a tasting or brew tip..."
+              <input type="text" id="detail-comment-input" placeholder="Add a tasting note or brew tip..."
                 class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-clay text-xs focus:outline-none focus:ring-2 focus:ring-terracotta-400" />
-              <button type="submit" class="px-4 py-2 rounded-xl bg-espresso text-linen text-xs font-semibold">Post</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-espresso text-linen text-xs font-semibold hover:bg-bark transition">Post</button>
             </form>
           </div>
         `;
 
-        // Live Timer Logic
+        // Live Timer Logic with Bloom Phase Guidance
         let elapsed = 0;
         let running = false;
+        const bloomSec = Number(c.bloomSec) || 0;
+        const poursLabel = c.pours ? ` · ${c.pours} ${c.pours == 1 ? 'pour' : 'pours'}` : '';
         const displayEl = document.getElementById('timer-display');
+        const phaseEl = document.getElementById('timer-phase-label');
         const toggleBtn = document.getElementById('timer-toggle-btn');
         const resetBtn = document.getElementById('timer-reset-btn');
         const progEl = document.getElementById('timer-progress');
+
+        function updateTimerPhase() {
+          if (elapsed === 0) {
+            phaseEl.textContent = `${bloomSec ? `Ready · Bloom ${bloomSec}s` : 'Live Brew Timer'}${poursLabel}`;
+          } else if (bloomSec && elapsed <= bloomSec) {
+            phaseEl.textContent = `Bloom phase · ${bloomSec - elapsed}s left`;
+          } else if (elapsed < targetSec) {
+            phaseEl.textContent = `Pouring / Drawdown${poursLabel} · Target ${formatSeconds(targetSec)}`;
+          } else {
+            phaseEl.textContent = 'Brew complete! · Enjoy your cup';
+          }
+        }
 
         toggleBtn.addEventListener('click', () => {
           if (running) {
@@ -1778,11 +2058,13 @@
           } else {
             running = true;
             toggleBtn.textContent = 'Pause';
+            updateTimerPhase();
             timerInterval = setInterval(() => {
               elapsed += 1;
               displayEl.textContent = formatSeconds(elapsed);
               const pct = Math.min(100, (elapsed / targetSec) * 100);
               progEl.style.width = `${pct}%`;
+              updateTimerPhase();
             }, 1000);
           }
         });
@@ -1794,25 +2076,32 @@
           displayEl.textContent = '0:00';
           progEl.style.width = '0%';
           toggleBtn.textContent = 'Start';
+          updateTimerPhase();
         });
 
-        // Social Actions
+        // Social & Manage Actions
         document.getElementById('detail-like-btn').addEventListener('click', () => {
           c.likes = c.likes || [];
           const idx = c.likes.indexOf(me.uid);
           if (idx >= 0) c.likes.splice(idx, 1);
           else c.likes.push(me.uid);
           saveState();
+          renderAllViews();
           openDetailModal(c.id);
         });
 
         document.getElementById('detail-save-btn').addEventListener('click', () => {
           const idx = state.savedIds.indexOf(c.id);
-          if (idx >= 0) { state.savedIds.splice(idx, 1); showToast('Removed from saved guides'); }
-          else { state.savedIds.push(c.id); showToast('Saved to Brew Guides'); }
+          if (idx >= 0) {
+            state.savedIds.splice(idx, 1);
+            showToast('Removed from Saved Guides');
+          } else {
+            state.savedIds.push(c.id);
+            showToast('Saved to Brew Guides');
+          }
           saveState();
-          openDetailModal(c.id);
           renderAllViews();
+          openDetailModal(c.id);
         });
 
         document.getElementById('detail-clone-btn').addEventListener('click', () => {
@@ -1821,14 +2110,22 @@
         });
 
         document.getElementById('detail-share-btn').addEventListener('click', () => {
-          const g = getGrindMeta(c.grindCoarseness);
-          const text = `Brewed at Home — ${c.name} by ${c.roasteryName} (${c.originCountry}) · ★ ${c.rating}/5\n${c.brewMethod}: ${c.doseGrams}g:${c.waterMl}ml · ${c.waterTempC}°C · ${g.label} (${g.texture}) · ${c.brewTime}`;
-          copyToClipboard(text);
+          const summary = [
+            `Brewed at Home — ${c.name} (${c.roasteryName})`,
+            `Origin: ${c.originCountry}${c.elevation ? ` (${c.elevation})` : ''}`,
+            `Recipe: ${c.brewMethod} · ${c.doseGrams}g / ${c.waterMl}ml${ratio ? ` (${ratio})` : ''} · ${c.waterTempC}°C · ${c.brewTime}`,
+            c.pours || c.bloomSec ? `Pours/Bloom: ${c.pours ? `${c.pours} pours` : '—'}${c.bloomSec ? ` · ${c.bloomSec}s bloom` : ''}` : '',
+            `Grind Coarseness: ${getGrindMeta(c.grindCoarseness).label} (${getGrindMeta(c.grindCoarseness).texture})`,
+            c.notes && c.notes.length ? `Notes: ${c.notes.join(', ')}` : '',
+            c.brewSteps ? `Steps: ${c.brewSteps}` : ''
+          ].filter(Boolean).join('\n');
+          copyToClipboard(summary);
           showToast('Brew guide copied to clipboard!');
         });
 
-        if (isMine) {
-          document.getElementById('detail-edit-btn').addEventListener('click', () => {
+        const editBtn = document.getElementById('detail-edit-btn');
+        if (editBtn) {
+          editBtn.addEventListener('click', () => {
             closeDetailModal();
             openCoffeeFormModal(c);
           });
@@ -1889,14 +2186,17 @@
         document.getElementById('f-ratio-preview').textContent = ratio ? `Ratio ${ratio}` : 'Ratio —';
       }
 
-      function openCoffeeFormModal(editCoffee = null, cloneCoffee = null, prefillCountry = null) {
+      function openCoffeeFormModal(editCoffee = null, cloneCoffee = null, prefillCountry = null, scannedFields = null) {
         const form = document.getElementById('coffee-form');
         form.reset();
+
+        // Clear any previous "Scanned" badges
+        document.querySelectorAll('[data-scanned-badge]').forEach(el => el.classList.add('hidden'));
 
         const src = editCoffee || cloneCoffee || {};
         document.getElementById('form-modal-title').textContent = editCoffee
           ? 'Edit Coffee'
-          : (cloneCoffee ? 'Brew & Log Your Version' : 'Log a Coffee');
+          : (cloneCoffee && scannedFields ? 'Review Scanned Brew' : (cloneCoffee ? 'Brew & Log Your Version' : 'Log a Coffee'));
 
         const formRemoveBtn = document.getElementById('form-remove-btn');
         if (editCoffee) {
@@ -1906,6 +2206,20 @@
           formRemoveBtn.classList.add('hidden');
           delete formRemoveBtn.dataset.coffeeId;
         }
+
+        // Queue banner for multi-column boards
+        const qBanner = document.getElementById('form-queue-banner');
+        if (scanState.remainingQueue.length > 0 && !editCoffee) {
+          qBanner.classList.remove('hidden');
+          document.getElementById('form-queue-text').textContent =
+            `${scanState.remainingQueue.length} more brew ${scanState.remainingQueue.length === 1 ? 'column' : 'columns'} from your board ready after you save.`;
+        } else {
+          qBanner.classList.add('hidden');
+        }
+
+        // Attached board photo
+        currentFormPhotoDataUrl = src.boardPhoto || null;
+        syncFormPhotoPreview();
 
         document.getElementById('f-id').value = editCoffee ? editCoffee.id : '';
         document.getElementById('f-name').value = src.name || '';
@@ -1919,13 +2233,22 @@
         document.getElementById('f-rating').value = src.rating || 4.5;
         document.getElementById('f-rating-label').textContent = Number(src.rating || 4.5).toFixed(1);
         document.getElementById('f-notes').value = (src.notes || []).join(', ');
-        document.getElementById('f-brew-method').value = src.brewMethod || 'V60 Pour-over';
+        document.getElementById('f-brew-method').value = BREW_METHODS.includes(src.brewMethod) ? src.brewMethod : 'V60';
         document.getElementById('f-dose').value = src.doseGrams || 15;
         document.getElementById('f-water').value = src.waterMl || 250;
-        document.getElementById('f-temp').value = src.waterTempC || 94;
+        document.getElementById('f-pours').value = src.pours || '';
+        document.getElementById('f-bloom').value = src.bloomSec || '';
+        document.getElementById('f-temp').value = src.waterTempC || 93;
         document.getElementById('f-time').value = src.brewTime || '2:45';
         document.getElementById('f-grind').value = getGrindMeta(src.grindCoarseness).label;
         document.getElementById('f-steps').value = src.brewSteps || '';
+
+        if (Array.isArray(scannedFields)) {
+          scannedFields.forEach(fieldId => {
+            const badge = document.querySelector(`[data-scanned-badge="${fieldId}"]`);
+            if (badge) badge.classList.remove('hidden');
+          });
+        }
 
         selectedFormCategories = new Set(src.categories && src.categories.length ? src.categories : ['Juicy']);
         renderFormCategories();
@@ -1934,8 +2257,309 @@
         document.getElementById('coffee-form-modal').classList.remove('hidden');
       }
 
+      function syncFormPhotoPreview() {
+        const wrap = document.getElementById('f-photo-preview-wrap');
+        const img = document.getElementById('f-photo-preview');
+        if (currentFormPhotoDataUrl) {
+          img.src = currentFormPhotoDataUrl;
+          wrap.classList.remove('hidden');
+        } else {
+          img.src = '';
+          wrap.classList.add('hidden');
+        }
+      }
+
       function closeCoffeeFormModal() {
         document.getElementById('coffee-form-modal').classList.add('hidden');
+      }
+
+      // ---------- 11B. AI "SCAN BREW BOARD" (GEMINI VISION API) ----------
+      function openScanModal() {
+        document.getElementById('scan-error-box').classList.add('hidden');
+        document.getElementById('scan-modal').classList.remove('hidden');
+      }
+
+      function closeScanModal() {
+        document.getElementById('scan-modal').classList.add('hidden');
+      }
+
+      function compressImageFile(file, maxDim, quality) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Failed to read image file.'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Unsupported image format.'));
+            img.onload = () => {
+              let w = img.width;
+              let h = img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                else { w = Math.round((w * maxDim) / h); h = maxDim; }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', quality);
+              resolve({ dataUrl, base64: dataUrl.split(',')[1] });
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function fetchWithBackoff(url, options, maxRetries = 3) {
+        let delay = 1000;
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+          const resp = await fetch(url, options);
+          if (resp.ok) return resp;
+          if (attempt === maxRetries || (resp.status < 500 && resp.status !== 429)) {
+            throw new Error(`API returned status ${resp.status}`);
+          }
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+
+      async function scanBoardWithGemini(base64Jpeg) {
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        const prompt = `You are a specialty coffee expert reading a photo of a handwritten brew chalkboard, whiteboard, or coffee bag.
+Extract EVERY visible brew column or coffee entry separately into the "entries" array (chalkboards often have 2 or 3 columns side by side).
+Rules:
+- Expand shorthand & well-known specialty roasteries/origins (e.g., "DAK" -> roasteryName: "DAK Coffee Roasters", roasteryCity: "Amsterdam", roasteryCountry: "Netherlands", roasteryWebsite: "https://dakcoffeeroasters.com"; "Eth" -> "Ethiopia", "Col" -> "Colombia", "Ken" -> "Kenya", "CR" -> "Costa Rica", "Gua" -> "Guatemala").
+- Map brewMethod strictly to one of: V60, Origami, Kalita Wave, Hario Switch, Chemex, AeroPress, Espresso, French Press, Moka Pot, Cold Brew, Other.
+- Parse "in/out: 15/240" as doseG: 15, waterMl: 240.
+- Parse pours (integer) and bloomSec (integer seconds, e.g., "30s" -> 30).
+- STRICTLY IGNORE any grinder-specific click numbers (like "63" or "24 clicks"). Never output click numbers. Map coarseness ONLY to one of: Extra Fine, Fine, Medium-Fine, Medium, Medium-Coarse, Coarse (infer a sensible default for the brew method if not stated).
+- Auto-tag categories from: Juicy, Funky, Floral, Sweet, Bright, Tea-like, Chocolatey, Nutty, Syrupy.`;
+
+        const payload = {
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                entries: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      coffeeName: { type: 'STRING' },
+                      roasteryName: { type: 'STRING' },
+                      roasteryCity: { type: 'STRING' },
+                      roasteryCountry: { type: 'STRING' },
+                      roasteryWebsite: { type: 'STRING' },
+                      originRegion: { type: 'STRING' },
+                      growingCountry: { type: 'STRING' },
+                      process: { type: 'STRING' },
+                      elevationM: { type: 'STRING' },
+                      brewMethod: { type: 'STRING' },
+                      doseG: { type: 'NUMBER' },
+                      waterMl: { type: 'NUMBER' },
+                      pours: { type: 'NUMBER' },
+                      bloomSec: { type: 'NUMBER' },
+                      brewTime: { type: 'STRING' },
+                      waterTempC: { type: 'NUMBER' },
+                      coarseness: { type: 'STRING' },
+                      tastingNotes: { type: 'ARRAY', items: { type: 'STRING' } },
+                      categories: { type: 'ARRAY', items: { type: 'STRING' } }
+                    }
+                  }
+                }
+              },
+              required: ['entries']
+            }
+          }
+        };
+
+        const resp = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await resp.json();
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('No readable text returned from the image.');
+        const parsed = JSON.parse(text);
+        return Array.isArray(parsed.entries) ? parsed.entries : [];
+      }
+
+      function normalizeScannedEntry(raw) {
+        const regionElev = [raw.originRegion, raw.elevationM].filter(Boolean).join(' · ');
+        return {
+          name: raw.coffeeName || '',
+          roasteryName: raw.roasteryName || '',
+          roasteryCity: raw.roasteryCity || '',
+          roasteryCountry: raw.roasteryCountry || '',
+          roasteryWebsite: raw.roasteryWebsite || '',
+          originCountry: raw.growingCountry || '',
+          elevation: regionElev,
+          process: raw.process || '',
+          rating: 4.5,
+          categories: Array.isArray(raw.categories) && raw.categories.length ? raw.categories : ['Juicy'],
+          notes: Array.isArray(raw.tastingNotes) ? raw.tastingNotes : [],
+          brewMethod: BREW_METHODS.includes(raw.brewMethod) ? raw.brewMethod : 'V60',
+          doseGrams: raw.doseG || 15,
+          waterMl: raw.waterMl || 240,
+          pours: raw.pours || '',
+          bloomSec: raw.bloomSec || '',
+          waterTempC: raw.waterTempC || 93,
+          brewTime: raw.brewTime || '2:45',
+          grindCoarseness: getGrindMeta(raw.coarseness).label,
+          brewSteps: raw.bloomSec || raw.pours
+            ? `${raw.bloomSec ? `${raw.bloomSec}s bloom` : 'Bloom'}${raw.pours ? `, ${raw.pours} steady pours` : ''} to ${raw.waterMl || 240}ml.`
+            : ''
+        };
+      }
+
+      function renderScanResults() {
+        const wrap = document.getElementById('scan-results-wrap');
+        const list = document.getElementById('scan-results-list');
+        const title = document.getElementById('scan-results-title');
+
+        if (!scanState.entries.length) {
+          wrap.classList.add('hidden');
+          return;
+        }
+
+        title.textContent = scanState.entries.length === 1
+          ? '1 Brew Detected'
+          : `${scanState.entries.length} Brew Columns Detected`;
+        wrap.classList.remove('hidden');
+
+        list.innerHTML = scanState.entries.map((entry, idx) => `
+          <div class="bg-white rounded-2xl border border-clay p-3.5 space-y-2 shadow-xs">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-serif text-base font-bold text-espresso leading-tight">${esc(entry.name || 'Untitled Coffee')}</p>
+                <p class="text-xs text-bark mt-0.5">${esc(entry.roasteryName || 'Roastery')}${entry.originCountry ? ` · Origin: ${esc(entry.originCountry)}` : ''}</p>
+              </div>
+              <button type="button" data-fill-scan-idx="${idx}"
+                class="shrink-0 px-3.5 py-1.5 rounded-xl bg-espresso hover:bg-bark text-linen text-xs font-semibold transition">
+                Fill Form
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-espresso bg-parchment/80 px-2.5 py-1.5 rounded-xl">
+              <span class="font-semibold">${esc(entry.brewMethod)}</span>
+              <span class="text-clay">·</span>
+              <span>${entry.doseGrams}g/${entry.waterMl}ml</span>
+              ${entry.pours ? `<span class="text-clay">·</span><span>${entry.pours} pours</span>` : ''}
+              ${entry.bloomSec ? `<span class="text-clay">·</span><span>${entry.bloomSec}s bloom</span>` : ''}
+              <span class="text-clay">·</span>
+              <span>${esc(entry.brewTime)}</span>
+            </div>
+            ${entry.notes.length ? `
+              <div class="flex flex-wrap gap-1">
+                ${entry.notes.map(n => `<span class="px-2 py-0.5 rounded-full text-[11px] bg-parchment text-bark border border-clay/60">${esc(n)}</span>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `).join('');
+
+        list.querySelectorAll('[data-fill-scan-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.fillScanIdx, 10);
+            const chosen = { ...scanState.entries[idx] };
+            const attach = document.getElementById('scan-attach-photo-chk').checked;
+            if (attach && scanState.thumbDataUrl) {
+              chosen.boardPhoto = scanState.thumbDataUrl;
+            }
+            // Queue remaining columns for easy sequential import
+            scanState.remainingQueue = scanState.entries
+              .filter((_, i) => i !== idx)
+              .map(e => attach && scanState.thumbDataUrl ? { ...e, boardPhoto: scanState.thumbDataUrl } : { ...e });
+
+            const scannedFields = [];
+            if (chosen.name) scannedFields.push('f-name');
+            if (chosen.roasteryName) scannedFields.push('f-roastery-name');
+            if (chosen.roasteryCountry) scannedFields.push('f-roastery-country');
+            if (chosen.originCountry) scannedFields.push('f-origin-country');
+            if (chosen.elevation) scannedFields.push('f-elevation');
+            if (chosen.brewMethod) scannedFields.push('f-brew-method');
+
+            closeScanModal();
+            openCoffeeFormModal(null, chosen, null, scannedFields);
+            showToast('Form pre-filled from brew board!');
+          });
+        });
+      }
+
+      async function handleScanFile(file) {
+        if (!file) return;
+        const previewBox = document.getElementById('scan-preview-box');
+        const previewImg = document.getElementById('scan-preview-img');
+        const loadingOverlay = document.getElementById('scan-loading-overlay');
+        const errorBox = document.getElementById('scan-error-box');
+        const resultsWrap = document.getElementById('scan-results-wrap');
+
+        errorBox.classList.add('hidden');
+        resultsWrap.classList.add('hidden');
+        previewBox.classList.remove('hidden');
+        loadingOverlay.classList.remove('hidden');
+
+        try {
+          const [uploadImg, thumbImg] = await Promise.all([
+            compressImageFile(file, 1200, 0.82),
+            compressImageFile(file, 360, 0.72)
+          ]);
+          previewImg.src = uploadImg.dataUrl;
+          scanState.thumbDataUrl = thumbImg.dataUrl;
+
+          const rawEntries = await scanBoardWithGemini(uploadImg.base64);
+          if (!rawEntries.length) {
+            throw new Error('No coffee entries were detected. Try a closer, well-lit photo of the board.');
+          }
+          scanState.entries = rawEntries.map(normalizeScannedEntry);
+          renderScanResults();
+        } catch (err) {
+          document.getElementById('scan-error-msg').textContent =
+            err.message || 'Please try another photo or enter the brew manually.';
+          errorBox.classList.remove('hidden');
+        } finally {
+          loadingOverlay.classList.add('hidden');
+        }
+      }
+
+      function runExampleChalkboardScan() {
+        document.getElementById('scan-error-box').classList.add('hidden');
+        document.getElementById('scan-preview-box').classList.add('hidden');
+        scanState.thumbDataUrl = null;
+        scanState.entries = [
+          normalizeScannedEntry({
+            coffeeName: 'Lemon Spritz',
+            roasteryName: 'DAK Coffee Roasters',
+            roasteryCity: 'Amsterdam',
+            roasteryCountry: 'Netherlands',
+            roasteryWebsite: 'https://dakcoffeeroasters.com',
+            originRegion: 'Gedeb',
+            growingCountry: 'Ethiopia',
+            process: 'Washed',
+            brewMethod: 'Origami',
+            doseG: 15,
+            waterMl: 240,
+            pours: 2,
+            bloomSec: 30,
+            brewTime: '2:55',
+            waterTempC: 93,
+            coarseness: 'Medium-Fine',
+            tastingNotes: ['Acidic', 'Lemonade', 'Sweet', 'Floral'],
+            categories: ['Bright', 'Floral', 'Sweet']
+          })
+        ];
+        renderScanResults();
+        showToast('Loaded example chalkboard scan');
       }
 
       // ---------- 12. SECONDARY VIEWS (FEED, GUIDES, COMMUNITY, PROFILE) ----------
@@ -2210,6 +2834,39 @@
         });
 
         // Log Coffee buttons & form
+        document.getElementById('header-scan-btn').addEventListener('click', openScanModal);
+        document.getElementById('form-open-scan-btn').addEventListener('click', () => {
+          closeCoffeeFormModal();
+          openScanModal();
+        });
+        document.getElementById('close-scan-btn').addEventListener('click', closeScanModal);
+        document.getElementById('scan-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'scan-modal') closeScanModal();
+        });
+        document.getElementById('scan-take-photo-btn').addEventListener('click', () => {
+          document.getElementById('scan-camera-input').click();
+        });
+        document.getElementById('scan-upload-photo-btn').addEventListener('click', () => {
+          document.getElementById('scan-upload-input').click();
+        });
+        document.getElementById('scan-camera-input').addEventListener('change', (e) => {
+          handleScanFile(e.target.files[0]);
+          e.target.value = '';
+        });
+        document.getElementById('scan-upload-input').addEventListener('change', (e) => {
+          handleScanFile(e.target.files[0]);
+          e.target.value = '';
+        });
+        document.getElementById('scan-example-btn').addEventListener('click', runExampleChalkboardScan);
+        document.getElementById('f-photo-remove-btn').addEventListener('click', () => {
+          currentFormPhotoDataUrl = null;
+          syncFormPhotoPreview();
+        });
+        document.getElementById('form-queue-clear').addEventListener('click', () => {
+          scanState.remainingQueue = [];
+          document.getElementById('form-queue-banner').classList.add('hidden');
+        });
+
         document.getElementById('desktop-log-btn').addEventListener('click', () => openCoffeeFormModal());
         document.getElementById('mobile-log-btn').addEventListener('click', () => openCoffeeFormModal());
         document.getElementById('close-form-btn').addEventListener('click', closeCoffeeFormModal);
@@ -2303,10 +2960,13 @@
             brewMethod: document.getElementById('f-brew-method').value,
             doseGrams: parseFloat(document.getElementById('f-dose').value) || 15,
             waterMl: parseFloat(document.getElementById('f-water').value) || 250,
-            waterTempC: parseFloat(document.getElementById('f-temp').value) || 94,
+            pours: parseInt(document.getElementById('f-pours').value, 10) || '',
+            bloomSec: parseInt(document.getElementById('f-bloom').value, 10) || '',
+            waterTempC: parseFloat(document.getElementById('f-temp').value) || 93,
             brewTime: document.getElementById('f-time').value.trim() || '2:45',
             grindCoarseness: document.getElementById('f-grind').value,
             brewSteps: document.getElementById('f-steps').value.trim(),
+            boardPhoto: currentFormPhotoDataUrl || '',
             likes: [],
             comments: []
           };
@@ -2327,6 +2987,15 @@
           saveState();
           closeCoffeeFormModal();
           renderAllViews();
+
+          // If more columns from a multi-column chalkboard are queued, load the next one
+          if (!editId && scanState.remainingQueue.length > 0) {
+            const nextEntry = scanState.remainingQueue.shift();
+            setTimeout(() => {
+              openCoffeeFormModal(null, nextEntry, null, ['f-name', 'f-roastery-name', 'f-origin-country', 'f-brew-method']);
+              showToast('Loaded next brew column from your board');
+            }, 250);
+          }
         });
 
         // Feed & Guides Filters
@@ -2423,6 +3092,7 @@
         document.addEventListener('keydown', (e) => {
           if (e.key !== 'Escape') return;
           closeConfirmModal();
+          closeScanModal();
           closeCoffeeFormModal();
           closeDetailModal();
           closeCountryDrawer();
